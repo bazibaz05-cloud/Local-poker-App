@@ -1,0 +1,26 @@
+name: poker_local
+description: "Poker Local : Texas Hold'em No-Limit en réseau local, sans internet."
+publish_to: 'none'
+version: 0.3.0+1
+
+environment:
+  sdk: ^3.14.3
+
+dependencies:
+  flutter:
+    sdk: flutter
+  # Moteur de jeu en Dart pur (règles, pots, évaluateur).
+  poker_engine:
+    path: packages/poker_engine
+  # Réseau local : client WebSocket (le serveur utilise dart:io).
+  web_socket_channel: ^3.0.3
+  # Chiffrement des trames : X25519, HKDF-SHA256, AES-256-GCM.
+  cryptography: ^2.9.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
