@@ -44,6 +44,25 @@ final class _FakeSocket implements WireSocket {
   void receive(String text) => _incoming.add(text);
 }
 
+/// Horloge réelle décalée de [skewMs] (appli suspendue).
+final class _SkewClock implements Clock {
+  final SystemClock _inner = SystemClock();
+
+  /// Décalage ajouté à l'heure réelle.
+  int skewMs = 0;
+
+  @override
+  int nowMs() => _inner.nowMs() + skewMs;
+
+  @override
+  ScheduledTask schedule(Duration delay, void Function() callback) =>
+      _inner.schedule(delay, callback);
+
+  @override
+  ScheduledTask every(Duration period, void Function() callback) =>
+      _inner.every(period, callback);
+}
+
 ProtocolMessage _message(MessageType type, JsonMap payload) =>
     ProtocolMessage(type: type, seq: 1, tableId: 'K7Q2MX', payload: payload);
 
@@ -443,6 +462,36 @@ void main() {
         expect(table.host.isConnected('p1'), isTrue);
       },
     );
+
+    test('retour au premier plan après une longue pause : reconnexion '
+        'immédiate', () async {
+      final clock = _SkewClock();
+      final alice = PokerClient(
+        clock: clock,
+        timings: const ClientTimings(
+          pingInterval: Duration(milliseconds: 200),
+          silenceTimeout: Duration(seconds: 30),
+          reconnect: ReconnectPolicy(
+            delays: [Duration(milliseconds: 20)],
+            window: Duration(seconds: 5),
+          ),
+        ),
+      );
+      clients.add(alice);
+      await alice.join(table.target, 'Alice');
+      // Connexion vivante : un simple battement, pas de reconnexion.
+      alice.onForeground();
+      expect(alice.status, ConnectionStatus.connected);
+      // Appli suspendue 20 s : le silence dépasse deux battements.
+      clock.skewMs += 20000;
+      alice.onForeground();
+      expect(alice.status, ConnectionStatus.reconnecting);
+      await eventually(
+        () => alice.status == ConnectionStatus.connected,
+        reason: 'reconnexion',
+      );
+      expect(alice.reconnections, 1);
+    });
 
     test('hôte disparu : abandon à la fin de la fenêtre', () async {
       final alice = newClient();

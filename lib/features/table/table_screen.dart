@@ -13,6 +13,7 @@ import '../../app/sound/sound_service.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
+import '../connection/session_effects.dart';
 import 'action_bar.dart';
 import 'effects/table_animator.dart';
 import 'effects/table_plan.dart';
@@ -93,6 +94,7 @@ class TableScreen extends ConsumerWidget {
       haptics: haptics,
       reducedMotion: reduced,
       onSound: onSound,
+      alert: session.alert,
       commands: TableCommands(
         act: controller.act,
         pause: controller.pause,
@@ -103,6 +105,7 @@ class TableScreen extends ConsumerWidget {
         settings: () =>
             unawaited(Navigator.of(context).pushNamed(Routes.settings)),
         quit: onQuit,
+        reconnectWifi: controller.reconnectWifi,
       ),
     );
   }
@@ -120,6 +123,7 @@ final class TableCommands {
     required this.newGame,
     required this.settings,
     required this.quit,
+    this.reconnectWifi,
   });
 
   /// Aucune commande (captures, tests).
@@ -157,6 +161,9 @@ final class TableCommands {
 
   /// Quitte ou ferme la table.
   final void Function() quit;
+
+  /// Rejoint à nouveau le Wi-Fi de la table ; renvoie l'erreur éventuelle.
+  final Future<String?> Function()? reconnectWifi;
 }
 
 /// Table complète : barre du haut, table, mes cartes, barre d'action,
@@ -169,8 +176,12 @@ class TableBody extends StatelessWidget {
     this.haptics = true,
     this.reducedMotion = false,
     this.onSound,
+    this.alert = NetworkAlert.none,
     super.key,
   });
+
+  /// Alerte réseau (point d'accès arrêté, Wi-Fi perdu).
+  final NetworkAlert alert;
 
   /// Animations réduites (réglage) ; le réglage du système s'y ajoute.
   final bool reducedMotion;
@@ -196,6 +207,21 @@ class TableBody extends StatelessWidget {
         ? ui.currentRequest
         : null;
     final over = t.isOver && ui.gameOver != null;
+    // La table a une mise en page fixe : texte agrandi jusqu'à 130 %.
+    return MediaQuery.withClampedTextScaling(
+      maxScaleFactor: 1.3,
+      child: _scaffold(context, t, me, c, request, over),
+    );
+  }
+
+  Widget _scaffold(
+    BuildContext context,
+    TableStatePayload t,
+    SeatState? me,
+    TableCommands c,
+    ActionRequestPayload? request,
+    bool over,
+  ) {
     return Scaffold(
       body: SafeArea(
         child: Stack(
@@ -210,7 +236,17 @@ class TableBody extends StatelessWidget {
                   onSettings: c.settings,
                   onQuit: c.quit,
                 ),
-                if (ui.connection == ConnectionStatus.reconnecting)
+                NetworkAlertBanner(
+                  alert: alert,
+                  onReconnectWifi: switch (c.reconnectWifi) {
+                    final reconnect? => () => unawaited(
+                      reconnectWifiWithFeedback(context, reconnect),
+                    ),
+                    null => null,
+                  },
+                ),
+                if (ui.connection == ConnectionStatus.reconnecting &&
+                    alert != NetworkAlert.wifiLost)
                   _Banner(
                     icon: Icons.wifi_off,
                     text: Textes.connectionLost,
@@ -271,6 +307,24 @@ class TableBody extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Texte de ma banque de temps (fonction pure, testée), ou `null` si elle
+/// est désactivée ou sans objet (spectateur, éliminé, partie finie).
+String? timeBankText(TableUi ui) {
+  final me = ui.me;
+  if (ui.config.timeBank == Duration.zero || me == null || ui.table.isOver) {
+    return null;
+  }
+  if (me.status == SeatStatus.eliminated) return null;
+  final turn = ui.table.turn;
+  if (turn != null && turn.seat == me.seat && turn.usingTimeBank) {
+    return Textes.timeBankInUse;
+  }
+  if (me.timeBankMs <= 0) return Textes.timeBankEmpty;
+  return Textes.timeBankLeft(
+    formatDuration(Duration(milliseconds: me.timeBankMs)),
+  );
 }
 
 /// Barre du haut : niveau, prochain niveau, numéro de main, menu.
@@ -461,6 +515,15 @@ class _MyArea extends StatelessWidget {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
+              ),
+            ),
+          if (timeBankText(ui) case final bank?)
+            Text(
+              bank,
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                color: bank == Textes.timeBankInUse
+                    ? AppColors.timerBank
+                    : AppColors.textMuted,
               ),
             ),
         ],

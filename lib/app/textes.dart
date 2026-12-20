@@ -127,6 +127,10 @@ abstract final class Textes {
   static const connectionFailed = 'Connexion impossible';
   static const retry = 'Réessayer';
   static const reconnectWifi = 'Se reconnecter au Wi-Fi';
+  static const wifiLost = 'Wi-Fi de la table perdu.';
+  static const hotspotStopped =
+      'Le point d’accès de ce téléphone s’est arrêté : les joueurs ne '
+      'peuvent plus se connecter. Fermez la table et créez-en une nouvelle.';
   static const enterAddress = 'Saisir l’adresse';
   static const quit = 'Quitter';
   static const backHome = 'Retour à l’accueil';
@@ -167,6 +171,9 @@ abstract final class Textes {
   static String waitingFor(String pseudo) => 'Au tour de $pseudo';
   static const nextHandSoon = 'Main suivante…';
   static const timeBankRunning = 'Banque de temps';
+  static String timeBankLeft(String time) => 'Banque de temps : $time';
+  static const timeBankInUse = 'Banque de temps en cours';
+  static const timeBankEmpty = 'Banque de temps épuisée';
   static String levelBanner(int level, String blinds) =>
       'Niveau $level · $blinds';
   static String nextLevel(String blinds, String time) =>

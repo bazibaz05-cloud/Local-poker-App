@@ -13,6 +13,7 @@ import '../lobby/lobby_view.dart';
 import '../lobby/manual_join_screen.dart';
 import '../table/table_screen.dart';
 import 'connecting_view.dart';
+import 'session_effects.dart';
 
 /// Ce que l'écran de session doit montrer.
 enum SessionPage {
@@ -114,7 +115,17 @@ class SessionScreen extends ConsumerWidget {
       ),
       SessionPage.wifiFailed => _wifiFailed(context, session, controller, quit),
       SessionPage.failed => _failed(context, session, view!, controller, quit),
-      SessionPage.lobby => _lobby(context, ref, session, view, host),
+      SessionPage.lobby => Column(
+        children: [
+          NetworkAlertBanner(
+            alert: session.alert,
+            onReconnectWifi: () => unawaited(
+              reconnectWifiWithFeedback(context, controller.reconnectWifi),
+            ),
+          ),
+          Expanded(child: _lobby(context, ref, session, view, host)),
+        ],
+      ),
       SessionPage.table => TableScreen(onQuit: () => unawaited(quit())),
     };
 
@@ -126,7 +137,7 @@ class SessionScreen extends ConsumerWidget {
       _ => null,
     };
 
-    return PopScope(
+    final screen = PopScope(
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(quit());
@@ -153,6 +164,10 @@ class SessionScreen extends ConsumerWidget {
                     ),
               body: SafeArea(child: body),
             ),
+    );
+    return SessionEffects(
+      keepAwake: page == SessionPage.lobby || page == SessionPage.table,
+      child: screen,
     );
   }
 
@@ -248,13 +263,9 @@ class SessionScreen extends ConsumerWidget {
             (
               label: Textes.reconnectWifi,
               icon: Icons.wifi,
-              onPressed: () async {
-                final error = await controller.reconnectWifi();
-                if (error != null && context.mounted) {
-                  ScaffoldMessenger.of(context)
-                      .showSnackBar(SnackBar(content: Text(error)));
-                }
-              },
+              onPressed: () => unawaited(
+                reconnectWifiWithFeedback(context, controller.reconnectWifi),
+              ),
             ),
           if (!wasSeated && attempt != null)
             (

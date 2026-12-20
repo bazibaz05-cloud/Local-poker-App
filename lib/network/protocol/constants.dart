@@ -11,7 +11,7 @@ const int minProtocolVersion = 1;
 const int maxProtocolVersion = 1;
 
 /// Version de l'application, envoyée dans `JOIN` (information seulement).
-const String appVersion = '0.3.0';
+const String appVersion = '1.0.0';
 
 /// Port d'écoute par défaut de l'hôte.
 const int defaultPort = 8765;

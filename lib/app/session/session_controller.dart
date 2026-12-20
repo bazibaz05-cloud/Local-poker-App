@@ -30,6 +30,18 @@ enum SessionRole {
   demo,
 }
 
+/// Alerte réseau à montrer pendant la session.
+enum NetworkAlert {
+  /// Rien à signaler.
+  none,
+
+  /// Hôte : le système a arrêté le point d'accès de ce téléphone.
+  hotspotStopped,
+
+  /// Joueur : le Wi-Fi de la table a été perdu.
+  wifiLost,
+}
+
 /// Étape « rejoindre le Wi-Fi de la table » d'une tentative d'entrée.
 enum WifiStep {
   /// Pas de Wi-Fi à rejoindre (même Wi-Fi, saisie manuelle).
@@ -93,6 +105,7 @@ final class SessionState {
     this.client,
     this.bots = const [],
     this.joining,
+    this.alert = NetworkAlert.none,
   });
 
   /// Pas de session.
@@ -113,6 +126,9 @@ final class SessionState {
   /// Tentative d'entrée (joueur) : cible, pseudo, étape Wi-Fi.
   final JoinAttempt? joining;
 
+  /// Alerte réseau en cours.
+  final NetworkAlert alert;
+
   /// Vrai si ce téléphone a les commandes de l'hôte.
   bool get isHost => host != null;
 
@@ -123,6 +139,17 @@ final class SessionState {
     client: client,
     bots: bots,
     joining: attempt,
+    alert: alert,
+  );
+
+  /// Copie avec une autre alerte réseau.
+  SessionState withAlert(NetworkAlert value) => SessionState(
+    role: role,
+    host: host,
+    client: client,
+    bots: bots,
+    joining: joining,
+    alert: value,
   );
 }
 
@@ -160,6 +187,7 @@ final class SessionController extends Notifier<SessionState> {
   late WifiChannel _wifi;
   late HotspotChannel _hotspot;
   var _current = SessionState.none;
+  StreamSubscription<void>? _alertSub;
 
   @override
   SessionState build() {
@@ -188,6 +216,9 @@ final class SessionController extends Notifier<SessionState> {
   }) async {
     await end();
     final host = await HostSession.start(config: config, network: network);
+    if (network.hotspot) {
+      _watchAlert(_hotspot.stopped, NetworkAlert.hotspotStopped);
+    }
     if (!playing) {
       state = SessionState(role: SessionRole.host, host: host);
       return;
@@ -304,7 +335,9 @@ final class SessionController extends Notifier<SessionState> {
       return e.messageFr;
     }
     if (!identical(state.joining, attempt)) return null;
-    state = state.withJoining(attempt.copyWith(wifi: WifiStep.done));
+    state = state
+        .withJoining(attempt.copyWith(wifi: WifiStep.done))
+        .withAlert(NetworkAlert.none);
     final client = state.client;
     if (client?.session != null) {
       client!.retryNow();
@@ -321,6 +354,9 @@ final class SessionController extends Notifier<SessionState> {
       client: client,
       joining: attempt,
     );
+    if (attempt.wifi == WifiStep.done) {
+      _watchAlert(_wifi.lost, NetworkAlert.wifiLost);
+    }
     _watchForResume(client);
     await client.join(attempt.target, attempt.pseudo);
   }
@@ -427,6 +463,19 @@ final class SessionController extends Notifier<SessionState> {
   /// Nouvelle tentative de connexion immédiate.
   void retryNow() => state.client?.retryNow();
 
+  /// L'appli revient au premier plan : la connexion est vérifiée (ou
+  /// relancée) sans attendre le chien de garde.
+  void onAppResumed() => state.client?.onForeground();
+
+  /// Montre [alert] à chaque événement de [events] (point d'accès arrêté,
+  /// Wi-Fi perdu), jusqu'à la fin de la session.
+  void _watchAlert(Stream<void> events, NetworkAlert alert) {
+    unawaited(_alertSub?.cancel());
+    _alertSub = events.listen((_) {
+      if (state.role != SessionRole.none) state = state.withAlert(alert);
+    });
+  }
+
   /// Termine la session : quitte la table, ferme la table hébergée, rend
   /// le Wi-Fi demandé (sauf [releaseWifi] faux).
   Future<void> end({bool forgetSaved = true, bool releaseWifi = true}) async {
@@ -440,6 +489,8 @@ final class SessionController extends Notifier<SessionState> {
   Future<void> _teardown(SessionState s, {bool releaseWifi = true}) async {
     await _saver?.cancel();
     _saver = null;
+    await _alertSub?.cancel();
+    _alertSub = null;
     for (final bot in s.bots) {
       await bot.stop();
     }

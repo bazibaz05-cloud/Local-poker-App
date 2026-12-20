@@ -388,6 +388,25 @@ final class PokerClient {
     }
   }
 
+  /// Retour de l'appli au premier plan. Une connexion perdue est relancée
+  /// tout de suite. Une connexion encore « ouverte » mais silencieuse depuis
+  /// plus de deux battements (appli suspendue en arrière-plan) est coupée et
+  /// relancée sans attendre le chien de garde ; sinon, un battement vérifie
+  /// qu'elle répond.
+  void onForeground() {
+    final attempt = _current;
+    if (_status == ConnectionStatus.connected && attempt != null) {
+      final silence = _clock.nowMs() - _lastReceivedAt;
+      if (silence > timings.pingInterval.inMilliseconds * 2) {
+        _drop(attempt, 'Hôte silencieux au retour au premier plan.');
+      } else {
+        _sendPing(attempt);
+      }
+      return;
+    }
+    retryNow();
+  }
+
   /// Quitte la table volontairement (`LEAVE`), puis ferme.
   Future<void> leave() async {
     _sendMessage(MessageType.leave, const {});

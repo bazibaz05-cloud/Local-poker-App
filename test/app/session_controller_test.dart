@@ -44,6 +44,13 @@ final class FakeWifi extends WifiChannel {
 
   @override
   Future<void> release() async => calls.add('release');
+
+  /// Pertes du réseau, déclenchées par le test (fermé en fin de test).
+  // ignore: close_sinks
+  final lostEvents = StreamController<void>.broadcast();
+
+  @override
+  Stream<void> get lost => lostEvents.stream;
 }
 
 void main() {
@@ -54,6 +61,7 @@ void main() {
   setUp(() {
     store = MemoryStore();
     wifi = FakeWifi();
+    addTearDown(wifi.lostEvents.close);
     container = ProviderContainer(
       overrides: [
         localStoreProvider.overrideWithValue(store),
@@ -210,6 +218,38 @@ void main() {
     await controller().end();
     expect(wifi.calls.last, 'release');
   }, timeout: const Timeout(Duration(minutes: 2)));
+
+  test('Wi-Fi de la table perdu : alerte, puis « Se reconnecter au '
+      'Wi-Fi »', () async {
+    wifi.fail = false;
+    final table = await LiveTable.start();
+    addTearDown(table.stop);
+    final live = table.joinInfo;
+    final info = JoinInfo(
+      ssid: 'Table',
+      password: 'secret12',
+      ip: live.ip,
+      port: live.port,
+      tableId: live.tableId,
+      hostPublicKey: live.hostPublicKey,
+    );
+    await controller().joinWithInfo(info, 'Zoé');
+    await eventually(() => page() == SessionPage.lobby);
+    expect(container.read(sessionProvider).alert, NetworkAlert.none);
+    wifi.lostEvents.add(null);
+    await eventually(
+      () => container.read(sessionProvider).alert == NetworkAlert.wifiLost,
+    );
+    expect(await controller().reconnectWifi(), isNull);
+    expect(container.read(sessionProvider).alert, NetworkAlert.none);
+    expect(wifi.calls.where((c) => c.startsWith('connect')), hasLength(2));
+    // Retour au premier plan : la connexion vivante est gardée.
+    controller().onAppResumed();
+    expect(
+      container.read(sessionProvider).client!.status,
+      ConnectionStatus.connected,
+    );
+  });
 
   test('partie de démonstration : 5 bots et moi', () async {
     await controller().startDemo(pseudo: 'Moi');

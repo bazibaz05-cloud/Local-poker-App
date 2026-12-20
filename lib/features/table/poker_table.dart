@@ -133,7 +133,7 @@ class PokerTable extends StatelessWidget {
           return Offset(x, y);
         }
 
-        const betBox = Size(70, 28);
+        const betBox = Size(92, 28);
         final slotOf = {for (final slot in slots) slot.seat: slot};
         Offset? centerOf(Spot spot) => switch (spot) {
           SeatSpot(:final seat) => switch (slotOf[seat]) {
@@ -182,7 +182,9 @@ class PokerTable extends StatelessWidget {
                   top: at(slot.bet, betBox).dy,
                   width: betBox.width,
                   height: betBox.height,
-                  child: Center(
+                  // Réduite si besoin (grosse mise sur un petit écran).
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
                     child: ChipStackView(
                       amount: _betOf(s),
                       chipSet: chipSet,

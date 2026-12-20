@@ -37,7 +37,7 @@ rejoindre un Wi-Fi automatiquement » et propose « J'ai rejoint le Wi-Fi ».
 | 1.3 | Android 10 à 12 : localisation désactivée. | Message demandant d'activer la localisation. |
 | 1.4 | Partage de connexion classique déjà actif. | Message « mode incompatible ». |
 | 1.5 | Cas normal. | Salon avec QR code, SSID et mot de passe affichés, IP dans « Détails ». Le SSID change à chaque nouvelle table. |
-| 1.6 | Couper le point d'accès depuis les réglages rapides pendant le salon. | L'hôte est prévenu (phase 6). |
+| 1.6 | Couper le point d'accès depuis les réglages rapides pendant le salon. | Bandeau rouge « Le point d'accès de ce téléphone s'est arrêté… », dans le salon comme à la table. |
 | 1.7 | Fermer la table. | Le point d'accès s'arrête (il disparaît de la liste Wi-Fi des autres téléphones). |
 
 ## 2. Joueur Android, QR code avec Wi-Fi
@@ -91,9 +91,21 @@ rejoindre un Wi-Fi automatiquement » et propose « J'ai rejoint le Wi-Fi ».
 | 6.4 | Table de 4 téléphones, réglages par défaut. | Les sons de distribution sortent seulement chez l'hôte ; ceux d'une mise seulement chez le joueur qui mise. |
 | 6.5 | « Tous les sons sur ce téléphone ». | Ce téléphone joue tous les sons. |
 | 6.6 | 5 dernières secondes de mon minuteur. | Bip et vibration à chaque seconde, seulement chez moi. |
-| 6.7 | Salon et partie. | L'écran ne s'éteint pas (phase 6). |
+| 6.7 | Salon et partie, sans toucher l'écran pendant 5 minutes. | L'écran ne s'éteint pas. De retour à l'accueil, il s'éteint de nouveau normalement. |
 
-## 7. Partie complète
+## 7. Reconnexion et arrière-plan
+
+| # | Action | Résultat attendu |
+|---|---|---|
+| 7.1 | Joueur : mettre l'appli en arrière-plan 30 secondes pendant une main, puis revenir. | Reconnexion immédiate au retour (bandeau « Connexion perdue — reconnexion… » bref), même siège, mêmes cartes. |
+| 7.2 | Joueur : laisser passer deux tours sans jouer. | Statut « Absent » à la table ; chez lui, « Vous êtes absent… » et le bouton « Je suis de retour ». |
+| 7.3 | Joueur Android ou iOS : couper le Wi-Fi de la table depuis les réglages rapides. | Bandeau « Wi-Fi de la table perdu. » avec « Se reconnecter au Wi-Fi » ; après la boîte système, retour à la table. |
+| 7.4 | Joueur : forcer l'arrêt de l'appli, puis la relancer. | L'accueil propose « Reprendre la partie en cours » ; on retrouve son siège. |
+| 7.5 | Hôte : « Pause », attendre, puis « Reprendre ». | Tous les téléphones affichent « Partie en pause » ; minuteurs et niveaux de blinds gelés pendant la pause. |
+| 7.6 | Grand texte (Réglages > Accessibilité > taille du texte au maximum). | La table reste lisible, sans texte coupé ni débordement ; la taille est plafonnée à la table. |
+| 7.7 | TalkBack (Android) ou VoiceOver (iOS) à la table. | Les cartes, les sièges, les montants et les boutons d'action sont annoncés en français. |
+
+## 8. Partie complète
 
 - 8 téléphones (ou 4 téléphones et la démonstration) : une partie jusqu'au bout, avec au moins
   un tapis multiple (pots secondaires), une pause de l'hôte, un joueur qui quitte et revient.
