@@ -14,10 +14,15 @@ import 'platform_error.dart';
 ///   Configuration », donc un compte Apple Developer payant).
 class WifiChannel {
   /// Crée le canal.
-  WifiChannel({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('poker_local/wifi');
+  /// [android] et [ios] remplacent la détection de la plateforme (tests).
+  WifiChannel({MethodChannel? channel, bool? android, bool? ios})
+    : _channel = channel ?? const MethodChannel('poker_local/wifi'),
+      _android = android ?? Platform.isAndroid,
+      _ios = ios ?? Platform.isIOS;
 
   final MethodChannel _channel;
+  final bool _android;
+  final bool _ios;
   var _listening = false;
 
   /// Écoute les notifications du code natif (au premier abonnement).
@@ -51,7 +56,7 @@ class WifiChannel {
   };
 
   /// Vrai si la plateforme sait rejoindre un Wi-Fi par programme.
-  bool get isSupported => Platform.isAndroid || Platform.isIOS;
+  bool get isSupported => _android || _ios;
 
   /// Le réseau rejoint a été perdu (Android).
   Stream<void> get lost {
@@ -82,7 +87,7 @@ class WifiChannel {
   /// Lie l'appli au Wi-Fi actuel (connexion manuelle), pour que le trafic
   /// ne parte pas par les données mobiles (Android). Sans effet ailleurs.
   Future<bool> bindToCurrentWifi() async {
-    if (!Platform.isAndroid) return false;
+    if (!_android) return false;
     try {
       return await _channel.invokeMethod<bool>('bindToCurrentWifi') ?? false;
     } on PlatformException {

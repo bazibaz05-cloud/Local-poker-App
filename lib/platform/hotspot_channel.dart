@@ -56,10 +56,13 @@ final class HotspotInfo {
 /// Canal `poker_local/hotspot`.
 class HotspotChannel {
   /// Crée le canal.
-  HotspotChannel({MethodChannel? channel})
-    : _channel = channel ?? const MethodChannel('poker_local/hotspot');
+  /// [android] remplace la détection de la plateforme (tests).
+  HotspotChannel({MethodChannel? channel, bool? android})
+    : _channel = channel ?? const MethodChannel('poker_local/hotspot'),
+      _android = android ?? Platform.isAndroid;
 
   final MethodChannel _channel;
+  final bool _android;
   var _listening = false;
 
   /// Écoute les notifications du code natif (au premier abonnement).
@@ -93,7 +96,7 @@ class HotspotChannel {
   };
 
   /// Vrai si la plateforme sait créer un point d'accès.
-  bool get isSupported => Platform.isAndroid;
+  bool get isSupported => _android;
 
   /// Le système a arrêté le point d'accès.
   Stream<void> get stopped {

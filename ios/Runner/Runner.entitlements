@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<!-- Rejoindre le Wi-Fi de la table par programme (NEHotspotConfiguration).
+	     Exige un compte Apple Developer payant. Avec une « Personal Team »
+	     gratuite, retirez cette clé (ou la ligne CODE_SIGN_ENTITLEMENTS du
+	     projet) : l'appli se replie sur la connexion manuelle au Wi-Fi.
+	     Voir README.md, section iOS. -->
+	<key>com.apple.developer.networking.HotspotConfiguration</key>
+	<true/>
+</dict>
+</plist>
