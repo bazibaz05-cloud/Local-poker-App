@@ -1,0 +1,513 @@
+import 'dart:async';
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart' hide Card;
+import 'package:poker_engine/poker_engine.dart';
+
+import '../../app/format.dart';
+import '../../app/router.dart';
+import '../../app/session/client_view.dart';
+import '../../app/session/session_controller.dart';
+import '../../app/settings/settings_controller.dart';
+import '../../app/textes.dart';
+import '../../app/theme.dart';
+import '../../network/network.dart';
+import 'action_bar.dart';
+import 'game_over_view.dart';
+import 'my_hand.dart';
+import 'poker_table.dart';
+import 'table_ui.dart';
+
+/// Construit les données de la table depuis la session (fonction pure,
+/// testée) : vue du joueur s'il joue, sinon vue publique de l'hôte.
+TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
+  final client = session.client;
+  if (client != null && view != null && view.inGame) {
+    return TableUi(
+      table: view.table!,
+      config: view.game!.config,
+      remainingMs: client.remainingMs,
+      myId: view.playerId,
+      mySeat: view.mySeat,
+      myCards: view.myCards,
+      request: view.request,
+      showdown: view.showdown,
+      handResult: view.handResult,
+      gameOver: view.gameOver,
+      isHost: session.isHost,
+      connection: view.status,
+    );
+  }
+  final table = host?.table;
+  if (client == null && host != null && table != null) {
+    return TableUi(
+      table: table,
+      config: host.session.host.config,
+      remainingMs: host.session.remainingMs,
+      gameOver: host.gameOver,
+      isHost: true,
+    );
+  }
+  return null;
+}
+
+/// Écran de la table.
+class TableScreen extends ConsumerWidget {
+  /// Crée l'écran.
+  const TableScreen({required this.onQuit, super.key});
+
+  /// Quitter la table (ou la fermer, pour l'hôte), après confirmation.
+  final VoidCallback onQuit;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final session = ref.watch(sessionProvider);
+    final view = ref.watch(clientViewProvider);
+    final host = ref.watch(hostViewProvider);
+    final haptics = ref.watch(settingsProvider.select((s) => s.vibrationsOn));
+    final ui = tableUiOf(session, view, host);
+    final controller = ref.read(sessionProvider.notifier);
+    if (ui == null) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+    return TableBody(
+      ui: ui,
+      haptics: haptics,
+      commands: TableCommands(
+        act: controller.act,
+        pause: controller.pause,
+        resume: controller.resume,
+        sitBack: controller.sitBack,
+        retry: controller.retryNow,
+        newGame: controller.startGame,
+        settings: () =>
+            unawaited(Navigator.of(context).pushNamed(Routes.settings)),
+        quit: onQuit,
+      ),
+    );
+  }
+}
+
+/// Commandes de la table.
+final class TableCommands {
+  /// Crée les commandes.
+  const TableCommands({
+    required this.act,
+    required this.pause,
+    required this.resume,
+    required this.sitBack,
+    required this.retry,
+    required this.newGame,
+    required this.settings,
+    required this.quit,
+  });
+
+  /// Aucune commande (captures, tests).
+  static final none = TableCommands(
+    act: (_) => false,
+    pause: () => false,
+    resume: () => false,
+    sitBack: () => false,
+    retry: () {},
+    newGame: () {},
+    settings: () {},
+    quit: () {},
+  );
+
+  /// Envoie une action.
+  final bool Function(PlayerAction action) act;
+
+  /// Met en pause (hôte).
+  final bool Function() pause;
+
+  /// Reprend (hôte).
+  final bool Function() resume;
+
+  /// « Je suis de retour ».
+  final bool Function() sitBack;
+
+  /// Reconnexion immédiate.
+  final void Function() retry;
+
+  /// Nouvelle partie (hôte).
+  final void Function() newGame;
+
+  /// Ouvre les réglages.
+  final void Function() settings;
+
+  /// Quitte ou ferme la table.
+  final void Function() quit;
+}
+
+/// Table complète : barre du haut, table, mes cartes, barre d'action,
+/// voiles (pause, fin de partie). Sans provider : testable seule.
+class TableBody extends StatelessWidget {
+  /// Crée la table.
+  const TableBody({
+    required this.ui,
+    required this.commands,
+    this.haptics = true,
+    super.key,
+  });
+
+  /// Données affichées.
+  final TableUi ui;
+
+  /// Commandes.
+  final TableCommands commands;
+
+  /// Vibrations activées.
+  final bool haptics;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ui.table;
+    final me = ui.me;
+    final c = commands;
+    final request = ui.connection == ConnectionStatus.connected
+        ? ui.currentRequest
+        : null;
+    final over = t.isOver && ui.gameOver != null;
+    return Scaffold(
+      body: SafeArea(
+        child: Stack(
+          children: [
+            Column(
+              children: [
+                _TopBar(
+                  ui: ui,
+                  onPause: ui.isHost && !t.isOver
+                      ? () => t.paused ? c.resume() : c.pause()
+                      : null,
+                  onSettings: c.settings,
+                  onQuit: c.quit,
+                ),
+                if (ui.connection == ConnectionStatus.reconnecting)
+                  _Banner(
+                    icon: Icons.wifi_off,
+                    text: Textes.connectionLost,
+                    action: Textes.retry,
+                    onAction: c.retry,
+                  ),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: PokerTable(ui: ui),
+                  ),
+                ),
+                if (ui.spectator)
+                  const _Banner(icon: Icons.visibility, text: Textes.spectator)
+                else ...[
+                  if (me != null && me.absent && !t.isOver)
+                    _Banner(
+                      icon: Icons.hourglass_bottom,
+                      text: Textes.youAreAway,
+                      action: Textes.imBack,
+                      onAction: c.sitBack,
+                    ),
+                  _MyArea(ui: ui, haptics: haptics),
+                  if (request != null)
+                    ActionBar(
+                      request: request,
+                      bigBlind: ui.blinds.bigBlind,
+                      haptics: haptics,
+                      onAction: c.act,
+                    ),
+                ],
+              ],
+            ),
+            if (t.paused && !over)
+              _PauseVeil(
+                isHost: ui.isHost,
+                onResume: ui.isHost ? c.resume : null,
+              ),
+            if (over)
+              Positioned.fill(
+                child: GameOverView(
+                  result: ui.gameOver!,
+                  myId: ui.myId,
+                  isHost: ui.isHost,
+                  onNewGame: ui.isHost ? c.newGame : null,
+                  onQuit: c.quit,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Barre du haut : niveau, prochain niveau, numéro de main, menu.
+class _TopBar extends StatelessWidget {
+  const _TopBar({
+    required this.ui,
+    required this.onPause,
+    required this.onSettings,
+    required this.onQuit,
+  });
+
+  final TableUi ui;
+  final VoidCallback? onPause;
+  final VoidCallback onSettings;
+  final VoidCallback onQuit;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ui.table;
+    final theme = Theme.of(context);
+    return Container(
+      color: AppColors.panel,
+      padding: const EdgeInsets.fromLTRB(12, 4, 0, 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  Textes.levelBanner(
+                    t.level.index + 1,
+                    formatBlinds(ui.blinds),
+                  ),
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    color: AppColors.gold,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                LevelClock(ui: ui),
+              ],
+            ),
+          ),
+          if (t.handNumber > 0)
+            Text(
+              Textes.handNumber(t.handNumber),
+              style: theme.textTheme.labelMedium?.copyWith(
+                color: AppColors.textMuted,
+              ),
+            ),
+          if (onPause != null)
+            IconButton(
+              tooltip: t.paused ? Textes.resume : Textes.pause,
+              onPressed: onPause,
+              icon: Icon(t.paused ? Icons.play_arrow : Icons.pause),
+            ),
+          PopupMenuButton<VoidCallback>(
+            tooltip: Textes.menu,
+            icon: const Icon(Icons.more_vert),
+            onSelected: (action) => action(),
+            itemBuilder: (context) => [
+              PopupMenuItem(
+                value: onSettings,
+                child: const Text(Textes.settingsTitle),
+              ),
+              PopupMenuItem(
+                value: onQuit,
+                child: Text(ui.isHost ? Textes.closeTable : Textes.leaveTable),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Texte du prochain niveau (fonction pure, testée), ou `null` s'il n'y en
+/// a pas.
+String? nextLevelText(LevelInfo level, int? remainingMs) {
+  final next = level.next;
+  if (next == null) return null;
+  if (level.pendingIndex > level.index) {
+    return Textes.nextLevelPending(formatBlinds(next));
+  }
+  if (remainingMs == null) return null;
+  return Textes.nextLevel(formatBlinds(next), formatClock(remainingMs));
+}
+
+/// Compte à rebours du niveau de blinds, rafraîchi chaque seconde.
+class LevelClock extends StatefulWidget {
+  /// Crée le compte à rebours.
+  const LevelClock({required this.ui, super.key});
+
+  /// Données de la table.
+  final TableUi ui;
+
+  @override
+  State<LevelClock> createState() => _LevelClockState();
+}
+
+class _LevelClockState extends State<LevelClock> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final level = widget.ui.table.level;
+    final endsAt = level.endsAt;
+    final remaining = widget.ui.table.paused || endsAt == null
+        ? level.remainingMs
+        : widget.ui.remainingMs(endsAt);
+    final text = nextLevelText(level, remaining);
+    if (text == null) return const SizedBox.shrink();
+    return Text(
+      text,
+      style: Theme.of(context).textTheme.labelSmall?.copyWith(
+        color: AppColors.textMuted,
+        fontFeatures: const [FontFeature.tabularFigures()],
+      ),
+    );
+  }
+}
+
+/// Mes cartes et le texte d'état sous la table.
+class _MyArea extends StatelessWidget {
+  const _MyArea({required this.ui, required this.haptics});
+
+  final TableUi ui;
+  final bool haptics;
+
+  @override
+  Widget build(BuildContext context) {
+    final t = ui.table;
+    final cards = ui.myCards;
+    final me = ui.me;
+    final turnSeat = t.turn?.seat;
+    final String status;
+    if (t.isOver) {
+      status = Textes.gameOver;
+    } else if (ui.currentRequest != null) {
+      status = Textes.yourTurn;
+    } else if (turnSeat != null && t.phase == WirePhase.betting) {
+      status = Textes.waitingFor(ui.seat(turnSeat)?.pseudo ?? '…');
+    } else if (t.phase == WirePhase.complete) {
+      status = Textes.nextHandSoon;
+    } else {
+      status = '';
+    }
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (cards != null)
+            MyHand(
+              key: ValueKey('hand-${t.handNumber}'),
+              cards: cards,
+              board: t.board,
+              folded: me?.status == SeatStatus.folded,
+              haptics: haptics,
+            ),
+          if (status.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Semantics(
+                liveRegion: true,
+                child: Text(
+                  status,
+                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    color: ui.currentRequest != null
+                        ? AppColors.gold
+                        : AppColors.text,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Bandeau d'information sous la barre du haut ou au-dessus de mes cartes.
+class _Banner extends StatelessWidget {
+  const _Banner({
+    required this.icon,
+    required this.text,
+    this.action,
+    this.onAction,
+  });
+
+  final IconData icon;
+  final String text;
+  final String? action;
+  final Object? Function()? onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: AppColors.panel,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        child: Row(
+          children: [
+            Icon(icon, size: 20, color: AppColors.gold),
+            const SizedBox(width: 8),
+            Expanded(child: Text(text)),
+            if (action != null && onAction != null)
+              FilledButton(
+                style: FilledButton.styleFrom(minimumSize: const Size(0, 44)),
+                onPressed: () => onAction!(),
+                child: Text(action!),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Voile de la pause.
+class _PauseVeil extends StatelessWidget {
+  const _PauseVeil({required this.isHost, this.onResume});
+
+  final bool isHost;
+  final Object? Function()? onResume;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Positioned.fill(
+      child: ColoredBox(
+        color: Colors.black.withValues(alpha: 0.7),
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.pause_circle, size: 64, color: AppColors.gold),
+              const SizedBox(height: 12),
+              Text(Textes.paused, style: theme.textTheme.headlineSmall),
+              if (!isHost) ...[
+                const SizedBox(height: 8),
+                const Text(Textes.pausedByHost),
+              ],
+              if (onResume != null) ...[
+                const SizedBox(height: 20),
+                FilledButton.icon(
+                  onPressed: () => onResume!(),
+                  icon: const Icon(Icons.play_arrow),
+                  label: const Text(Textes.resume),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}

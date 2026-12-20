@@ -1,0 +1,119 @@
+import 'package:poker_engine/poker_engine.dart';
+
+import '../../network/network.dart';
+
+/// Tout ce que l'écran de la table affiche, quelle que soit la source
+/// (joueur connecté ou hôte spectateur).
+final class TableUi {
+  /// Crée la vue.
+  const TableUi({
+    required this.table,
+    required this.config,
+    required this.remainingMs,
+    this.myId,
+    this.mySeat,
+    this.myCards,
+    this.request,
+    this.showdown,
+    this.handResult,
+    this.gameOver,
+    this.isHost = false,
+    this.connection = ConnectionStatus.connected,
+  });
+
+  /// Dernier instantané.
+  final TableStatePayload table;
+
+  /// Configuration de la partie.
+  final TableConfig config;
+
+  /// Temps restant avant une échéance de l'hôte, vu de ce téléphone.
+  final int Function(int deadline) remainingMs;
+
+  /// Mon identifiant (absent pour l'hôte spectateur).
+  final String? myId;
+
+  /// Mon siège (absent pour l'hôte spectateur).
+  final int? mySeat;
+
+  /// Mes cartes pour la main en cours.
+  final List<Card>? myCards;
+
+  /// Demande d'action en cours (mon tour).
+  final ActionRequestPayload? request;
+
+  /// Dernier abattage.
+  final ShowdownPayload? showdown;
+
+  /// Dernier résultat de main.
+  final HandResultPayload? handResult;
+
+  /// Classement final.
+  final GameOverPayload? gameOver;
+
+  /// Ce téléphone héberge la table.
+  final bool isHost;
+
+  /// État de la connexion du joueur.
+  final ConnectionStatus connection;
+
+  /// Vrai pour l'hôte qui ne joue pas.
+  bool get spectator => mySeat == null;
+
+  /// Mon siège dans l'instantané.
+  SeatState? get me {
+    final seat = mySeat;
+    if (seat == null) return null;
+    for (final s in table.seats) {
+      if (s.seat == seat) return s;
+    }
+    return null;
+  }
+
+  /// Siège [seat] de l'instantané.
+  SeatState? seat(int seat) {
+    for (final s in table.seats) {
+      if (s.seat == seat) return s;
+    }
+    return null;
+  }
+
+  /// Abattage de la main en cours, s'il a eu lieu.
+  ShowdownPayload? get currentShowdown {
+    final s = showdown;
+    return s != null && s.handNumber == table.handNumber ? s : null;
+  }
+
+  /// Résultat de la main en cours, s'il est connu.
+  HandResultPayload? get currentResult {
+    final r = handResult;
+    return r != null && r.handNumber == table.handNumber ? r : null;
+  }
+
+  /// Demande d'action valable pour l'instantané affiché.
+  ActionRequestPayload? get currentRequest {
+    final r = request;
+    if (r == null || r.handNumber != table.handNumber) return null;
+    if (table.turn?.seat != r.seat) return null;
+    return r;
+  }
+
+  /// Mains montrées à l'abattage, par siège.
+  Map<int, ShownHand> get shownHands => {
+    for (final h in currentShowdown?.hands ?? const <ShownHand>[]) h.seat: h,
+  };
+
+  /// Gains de la main, par siège.
+  Map<int, int> get winnings {
+    final result = <int, int>{};
+    for (final pot in currentResult?.pots ?? const <PotResult>[]) {
+      for (final share in pot.shares) {
+        result[share.seat] = (result[share.seat] ?? 0) + share.amount;
+      }
+    }
+    return result;
+  }
+
+  /// Blinds en cours.
+  BlindLevel get blinds => table.level.blinds;
+}

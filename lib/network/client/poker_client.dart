@@ -47,6 +47,21 @@ enum ConnectionStatus {
   final String labelFr;
 }
 
+/// Étape de la connexion en cours, pour l'écran « Connexion ».
+enum ConnectionStage {
+  /// Pas de tentative en cours.
+  idle,
+
+  /// Ouverture du socket vers l'hôte.
+  opening,
+
+  /// Clé de l'hôte vérifiée, poignée de main et entrée en cours.
+  securing,
+
+  /// `JOIN_ACK` reçu.
+  joined,
+}
+
 /// Échec de connexion, avec un message pour l'utilisateur.
 final class ClientFailure implements Exception {
   /// Crée l'échec.
@@ -191,6 +206,24 @@ final class StatusChanged extends ClientEvent {
   final ClientFailure? failure;
 }
 
+/// Changement d'étape de connexion.
+final class StageChanged extends ClientEvent {
+  /// Crée l'événement.
+  const StageChanged(this.stage);
+
+  /// Nouvelle étape.
+  final ConnectionStage stage;
+}
+
+/// Une action a été envoyée : la demande en cours est effacée du modèle.
+final class ActionSent extends ClientEvent {
+  /// Crée l'événement.
+  const ActionSent(this.action);
+
+  /// Action envoyée.
+  final PlayerActionPayload action;
+}
+
 /// Un message de l'hôte a été appliqué au modèle.
 final class MessageReceived extends ClientEvent {
   /// Crée l'événement.
@@ -260,6 +293,7 @@ final class PokerClient {
       StreamController<ClientEvent>.broadcast();
 
   ConnectionStatus _status = ConnectionStatus.idle;
+  ConnectionStage _stage = ConnectionStage.idle;
   ClientFailure? _failure;
   HostTarget? _target;
   SavedSession? _session;
@@ -283,6 +317,9 @@ final class PokerClient {
 
   /// État de la connexion.
   ConnectionStatus get status => _status;
+
+  /// Étape de la tentative de connexion en cours.
+  ConnectionStage get stage => _stage;
 
   /// Cause du dernier échec.
   ClientFailure? get failure => _failure;
@@ -326,7 +363,10 @@ final class PokerClient {
   /// n'est pas connecté.
   bool sendAction(PlayerActionPayload action) {
     final sent = _sendMessage(MessageType.playerAction, action.toJson());
-    if (sent) model.clearRequest();
+    if (sent) {
+      model.clearRequest();
+      _emit(ActionSent(action));
+    }
     return sent;
   }
 
@@ -443,6 +483,7 @@ final class PokerClient {
     final target = _target!;
     final attempt = _Attempt(reconnect: reconnect);
     _current = attempt;
+    _setStage(ConnectionStage.opening);
     _setStatus(
       reconnect && _session != null && _joining == null
           ? ConnectionStatus.reconnecting
@@ -598,6 +639,7 @@ final class PokerClient {
             ).toJson(),
           )
         : (MessageType.join, JoinPayload(pseudo: _pseudo ?? '').toJson());
+    _setStage(ConnectionStage.securing);
     _sendRaw(
       attempt,
       handshake.channel
@@ -651,6 +693,7 @@ final class PokerClient {
     _retryCount = 0;
     _lostAt = null;
     _startHeartbeat(attempt);
+    _setStage(ConnectionStage.joined);
     _setStatus(ConnectionStatus.connected);
     _joining?.complete(ack);
     _joining = null;
@@ -733,6 +776,7 @@ final class PokerClient {
     if (_current != attempt) return;
     _current = null;
     _stopHeartbeat();
+    _setStage(ConnectionStage.idle);
     attempt.handshakeTimer?.cancel();
     final closeCode = attempt.socket?.closeCode;
     unawaited(_shutdown(attempt, CloseCodes.normal));
@@ -796,6 +840,12 @@ final class PokerClient {
         status == ConnectionStatus.failed ? _failure : null,
       ),
     );
+  }
+
+  void _setStage(ConnectionStage stage) {
+    if (_stage == stage) return;
+    _stage = stage;
+    _emit(StageChanged(stage));
   }
 
   void _emit(ClientEvent event) {

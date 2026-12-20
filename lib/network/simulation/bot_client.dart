@@ -172,6 +172,7 @@ final class BotClient {
             _onError(error);
           default:
         }
+      case StageChanged() || ActionSent():
     }
   }
 

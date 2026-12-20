@@ -1,30 +1,20 @@
-import 'package:flutter/widgets.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
 
-/// Point d'entrée provisoire : l'interface arrive en phase 4. La couche
-/// réseau (lib/network) se teste déjà avec `flutter test` et
-/// `dart run tool/simulate.dart`.
-void main() {
-  runApp(const PokerLocalPlaceholder());
-}
+import 'app/app.dart';
+import 'app/settings/local_store.dart';
+import 'app/settings/settings_controller.dart';
 
-/// Écran d'attente affiché tant que l'interface n'est pas écrite.
-class PokerLocalPlaceholder extends StatelessWidget {
-  /// Crée l'écran d'attente.
-  const PokerLocalPlaceholder({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return const Directionality(
-      textDirection: TextDirection.ltr,
-      child: ColoredBox(
-        color: Color(0xFF0B5D2E),
-        child: Center(
-          child: Text(
-            'Poker Local',
-            style: TextStyle(fontSize: 32, color: Color(0xFFFFFFFF)),
-          ),
-        ),
-      ),
-    );
-  }
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  // Portrait verrouillé (la table est pensée pour un téléphone tenu droit).
+  await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
+  final store = await PrefsStore.open();
+  runApp(
+    ProviderScope(
+      overrides: [localStoreProvider.overrideWithValue(store)],
+      child: const PokerLocalApp(),
+    ),
+  );
 }
