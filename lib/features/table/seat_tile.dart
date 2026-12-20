@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
 
@@ -35,6 +37,7 @@ final class SeatTimer {
     required this.remainingMs,
     required this.totalMs,
     required this.bank,
+    this.onTick,
   });
 
   /// Temps restant, recalculé à chaque image.
@@ -45,6 +48,9 @@ final class SeatTimer {
 
   /// Banque de temps en cours.
   final bool bank;
+
+  /// Appelé à chaque seconde entière restante.
+  final void Function(int secondsLeft)? onTick;
 }
 
 /// Texte d'état d'un siège (fonction pure, testée).
@@ -64,17 +70,29 @@ class SeatTile extends StatelessWidget {
   /// Crée le siège.
   const SeatTile({
     required this.seat,
+    this.stack,
     this.badges = const [],
     this.timer,
     this.isMe = false,
     this.showCards = true,
     this.shown,
     this.won,
+    this.allIn = false,
+    this.reducedMotion = false,
     super.key,
   });
 
   /// État du siège.
   final SeatState seat;
+
+  /// Tapis affiché, s'il diffère de celui de l'état (gains en vol).
+  final int? stack;
+
+  /// Halo de tapis (le joueur est à tapis et la main n'est pas finie).
+  final bool allIn;
+
+  /// Animations réduites : bordure fixe au lieu du halo pulsé.
+  final bool reducedMotion;
 
   /// Badges de position.
   final List<SeatBadge> badges;
@@ -117,8 +135,12 @@ class SeatTile extends StatelessWidget {
             remainingMs: t.remainingMs,
             totalMs: t.totalMs,
             bank: t.bank,
+            onTick: t.onTick,
             child: avatar,
           );
+    if (allIn) {
+      ringed = AllInHalo(reduced: reducedMotion, child: ringed);
+    }
     if (!seat.connected || seat.absent) {
       ringed = Stack(
         clipBehavior: Clip.none,
@@ -139,7 +161,7 @@ class SeatTile extends StatelessWidget {
     final cards = seat.cards;
     final label = [
       seat.pseudo,
-      '${formatChips(seat.stack)} jetons',
+      '${formatChips(stack ?? seat.stack)} jetons',
       ?status,
       if (badges.isNotEmpty) badges.map((b) => b.label).join(', '),
       if (t != null) Textes.yourTurn,
@@ -195,7 +217,7 @@ class SeatTile extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      formatChips(seat.stack),
+                      formatChips(stack ?? seat.stack),
                       style: theme.textTheme.labelMedium?.copyWith(
                         color: AppColors.gold,
                         fontFeatures: const [FontFeature.tabularFigures()],
@@ -220,6 +242,89 @@ class SeatTile extends StatelessWidget {
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Halo autour d'un joueur à tapis : pulsé, ou bordure fixe en animations
+/// réduites.
+class AllInHalo extends StatefulWidget {
+  /// Crée le halo.
+  const AllInHalo({required this.child, this.reduced = false, super.key});
+
+  /// Avatar entouré.
+  final Widget child;
+
+  /// Bordure fixe.
+  final bool reduced;
+
+  @override
+  State<AllInHalo> createState() => _AllInHaloState();
+}
+
+class _AllInHaloState extends State<AllInHalo>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _pulse = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 900),
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _sync();
+  }
+
+  @override
+  void didUpdateWidget(AllInHalo old) {
+    super.didUpdateWidget(old);
+    _sync();
+  }
+
+  void _sync() {
+    if (widget.reduced) {
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      unawaited(_pulse.repeat(reverse: true));
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulse.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.reduced) {
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          border: Border.all(color: AppColors.danger, width: 2.5),
+        ),
+        child: widget.child,
+      );
+    }
+    return AnimatedBuilder(
+      animation: _pulse,
+      builder: (context, child) {
+        final v = Curves.easeInOut.transform(_pulse.value);
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            boxShadow: [
+              BoxShadow(
+                color: AppColors.danger.withValues(alpha: 0.35 + 0.4 * v),
+                blurRadius: 6 + 10 * v,
+                spreadRadius: 1 + 3 * v,
+              ),
+            ],
+          ),
+          child: child,
+        );
+      },
+      child: widget.child,
     );
   }
 }

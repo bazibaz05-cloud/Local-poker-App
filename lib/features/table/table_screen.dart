@@ -9,13 +9,16 @@ import '../../app/router.dart';
 import '../../app/session/client_view.dart';
 import '../../app/session/session_controller.dart';
 import '../../app/settings/settings_controller.dart';
+import '../../app/sound/sound_service.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
 import 'action_bar.dart';
+import 'effects/table_animator.dart';
+import 'effects/table_plan.dart';
+import 'effects/table_sounds.dart';
 import 'game_over_view.dart';
 import 'my_hand.dart';
-import 'poker_table.dart';
 import 'table_ui.dart';
 
 /// Construit les données de la table depuis la session (fonction pure,
@@ -65,14 +68,31 @@ class TableScreen extends ConsumerWidget {
     final view = ref.watch(clientViewProvider);
     final host = ref.watch(hostViewProvider);
     final haptics = ref.watch(settingsProvider.select((s) => s.vibrationsOn));
+    final reduced = ref.watch(settingsProvider.select((s) => s.reducedMotion));
     final ui = tableUiOf(session, view, host);
     final controller = ref.read(sessionProvider.notifier);
     if (ui == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    void onSound(SoundCue cue) {
+      final volume = cueVolume(
+        cue,
+        settings: ref.read(settingsProvider),
+        ringer: ref.read(ringerModeProvider),
+        mySeat: ui.mySeat,
+        isHost: ui.isHost,
+        demo: session.role == SessionRole.demo,
+      );
+      if (volume != null) {
+        ref.read(soundServiceProvider).play(cue.sfx, volume: volume);
+      }
+    }
+
     return TableBody(
       ui: ui,
       haptics: haptics,
+      reducedMotion: reduced,
+      onSound: onSound,
       commands: TableCommands(
         act: controller.act,
         pause: controller.pause,
@@ -147,8 +167,16 @@ class TableBody extends StatelessWidget {
     required this.ui,
     required this.commands,
     this.haptics = true,
+    this.reducedMotion = false,
+    this.onSound,
     super.key,
   });
+
+  /// Animations réduites (réglage) ; le réglage du système s'y ajoute.
+  final bool reducedMotion;
+
+  /// Son de la table à jouer (filtré selon D8 par l'appelant).
+  final void Function(SoundCue cue)? onSound;
 
   /// Données affichées.
   final TableUi ui;
@@ -192,7 +220,14 @@ class TableBody extends StatelessWidget {
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: PokerTable(ui: ui),
+                    child: AnimatedPokerTable(
+                      ui: ui,
+                      reducedMotion:
+                          reducedMotion ||
+                          MediaQuery.disableAnimationsOf(context),
+                      haptics: haptics && !ui.spectator,
+                      onSound: onSound,
+                    ),
                   ),
                 ),
                 if (ui.spectator)

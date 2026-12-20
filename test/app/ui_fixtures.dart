@@ -34,10 +34,12 @@ HostHarness playingTable(int players, {TableConfig? config, int seed = 1}) {
   return h;
 }
 
-/// Modèle du client [pseudo], reconstruit à partir des messages reçus.
-ClientTableModel modelOf(HostHarness h, String pseudo) {
+/// Modèle du client [pseudo], reconstruit à partir des messages reçus (les
+/// [messages] premiers seulement, si précisé).
+ClientTableModel modelOf(HostHarness h, String pseudo, {int? messages}) {
   final model = ClientTableModel();
-  for (final sent in h.links[pseudo]!.sent) {
+  final all = h.links[pseudo]!.sent;
+  for (final sent in all.take(messages ?? all.length)) {
     model.apply(
       ProtocolMessage(
         type: sent.type,
@@ -50,9 +52,15 @@ ClientTableModel modelOf(HostHarness h, String pseudo) {
   return model;
 }
 
-/// Ce que voit [pseudo] à la table.
-TableUi uiOf(HostHarness h, String pseudo, {bool isHost = false}) {
-  final m = modelOf(h, pseudo);
+/// Ce que voit [pseudo] à la table (après ses [messages] premiers messages,
+/// si précisé).
+TableUi uiOf(
+  HostHarness h,
+  String pseudo, {
+  bool isHost = false,
+  int? messages,
+}) {
+  final m = modelOf(h, pseudo, messages: messages);
   return TableUi(
     table: m.table!,
     config: m.game!.config,
@@ -67,6 +75,12 @@ TableUi uiOf(HostHarness h, String pseudo, {bool isHost = false}) {
     isHost: isHost,
   );
 }
+
+/// Instantanés de la table reçus par [pseudo], dans l'ordre.
+List<TableStatePayload> tableStatesOf(HostHarness h, String pseudo) => [
+  for (final json in h.links[pseudo]!.of(MessageType.tableState))
+    TableStatePayload.fromJson(json),
+];
 
 /// Taille d'un téléphone en portrait.
 const phoneSize = Size(390, 844);

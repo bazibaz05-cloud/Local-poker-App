@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
 
@@ -18,8 +20,13 @@ class BoardView extends StatelessWidget {
     this.highlight = const {},
     this.cardWidth = 44,
     this.caption,
+    this.flips = const {},
     super.key,
   });
+
+  /// Cartes en cours de retournement : indice → avancement (négatif avant
+  /// le début : dos visible).
+  final Map<int, double> flips;
 
   /// Texte affiché au-dessus des cartes à la place du pot (résultat de la
   /// main).
@@ -75,15 +82,19 @@ class BoardView extends StatelessWidget {
               for (var i = 0; i < 5; i++) ...[
                 if (i > 0) const SizedBox(width: 4),
                 if (i < board.length)
-                  PlayingCardView(
+                  FlipCard(
                     key: ValueKey('board-${board[i].code}'),
-                    card: board[i],
+                    progress: flips[i],
                     width: cardWidth,
-                    highlight: highlight.contains(board[i])
-                        ? AppColors.gold
-                        : null,
-                    dimmed:
-                        highlight.isNotEmpty && !highlight.contains(board[i]),
+                    face: PlayingCardView(
+                      card: board[i],
+                      width: cardWidth,
+                      highlight: highlight.contains(board[i])
+                          ? AppColors.gold
+                          : null,
+                      dimmed:
+                          highlight.isNotEmpty && !highlight.contains(board[i]),
+                    ),
                   )
                 else
                   CardSlot(width: cardWidth),
@@ -111,6 +122,45 @@ class BoardView extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Carte retournée en 3D (rotation autour de l'axe vertical, avec
+/// perspective) : le dos jusqu'à 90°, puis la face.
+class FlipCard extends StatelessWidget {
+  /// Crée la carte.
+  const FlipCard({
+    required this.face,
+    required this.width,
+    this.progress,
+    super.key,
+  });
+
+  /// Face de la carte.
+  final Widget face;
+
+  /// Largeur de la carte.
+  final double width;
+
+  /// Avancement du retournement (0 à 1), négatif avant le début, `null`
+  /// hors animation (face visible).
+  final double? progress;
+
+  @override
+  Widget build(BuildContext context) {
+    final p = progress;
+    if (p == null || p >= 1) return face;
+    if (p <= 0) return PlayingCardView(width: width);
+    final angle = p * math.pi;
+    final showFace = angle > math.pi / 2;
+    final transform = Matrix4.identity()
+      ..setEntry(3, 2, 0.0015)
+      ..multiply(Matrix4.rotationY(showFace ? angle - math.pi : angle));
+    return Transform(
+      alignment: Alignment.center,
+      transform: transform,
+      child: showFace ? face : PlayingCardView(width: width),
     );
   }
 }

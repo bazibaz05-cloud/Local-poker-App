@@ -61,6 +61,8 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text(Textes.next));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(Textes.next));
     await tester.pumpAndSettle();
     expect(find.text(Textes.createTitle), findsOneWidget);
@@ -76,6 +78,8 @@ void main() {
       300,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(find.text(Textes.next));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(Textes.next));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 400));

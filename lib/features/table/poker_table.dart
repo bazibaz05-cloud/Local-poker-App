@@ -4,7 +4,10 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
 import 'board_view.dart';
+import 'cards/playing_card.dart';
 import 'chips/chip_painter.dart';
+import 'effects/table_animator.dart';
+import 'effects/table_plan.dart';
 import 'hand_result.dart';
 import 'seat_layout.dart';
 import 'seat_tile.dart';
@@ -32,13 +35,35 @@ List<SeatBadge> badgesOf(TableStatePayload t, int seat) => [
   if (t.bigBlindSeat == seat) SeatBadge.bigBlind,
 ];
 
+/// Montant affichable par des jetons : arrondi à l'unité, au moins une.
+int displayableAmount(int amount, ChipSet chipSet) {
+  final unit = chipSet.unit;
+  final rounded = amount - amount % unit;
+  return rounded <= 0 ? unit : rounded;
+}
+
 /// Table vue de dessus : tapis, sièges, mises, tableau et pots.
 class PokerTable extends StatelessWidget {
   /// Crée la vue.
-  const PokerTable({required this.ui, super.key});
+  const PokerTable({
+    required this.ui,
+    this.frame,
+    this.reducedMotion = false,
+    this.onMyTimerTick,
+    super.key,
+  });
 
   /// Données affichées.
   final TableUi ui;
+
+  /// Animation en cours : valeurs retenues et objets en vol.
+  final TableFrame? frame;
+
+  /// Animations réduites (halo de tapis fixe).
+  final bool reducedMotion;
+
+  /// Secondes restantes de mon minuteur.
+  final void Function(int secondsLeft)? onMyTimerTick;
 
   SeatTimer? _timerFor(SeatState s) {
     final t = ui.table;
@@ -56,7 +81,22 @@ class PokerTable extends StatelessWidget {
           : () => ui.remainingMs(turn.deadline),
       totalMs: total,
       bank: turn.usingTimeBank,
+      onTick: s.seat == ui.mySeat ? onMyTimerTick : null,
     );
+  }
+
+  /// Mise affichée : celle d'avant tant que ses jetons sont en vol.
+  int _betOf(SeatState s) {
+    final f = frame;
+    if (f == null || !f.holds(HiddenBet(s.seat))) return s.bet;
+    return f.previousSeat(s.seat)?.bet ?? 0;
+  }
+
+  /// Tapis affiché : celui d'avant tant que ses gains sont en vol.
+  int _stackOf(SeatState s) {
+    final f = frame;
+    if (f == null || !f.holds(HiddenStack(s.seat))) return s.stack;
+    return f.previousSeat(s.seat)?.stack ?? s.stack;
   }
 
   @override
@@ -72,6 +112,11 @@ class PokerTable extends StatelessWidget {
     final shown = ui.shownHands;
     final won = ui.winnings;
     final highlight = winningBoardCards(ui);
+    final f = frame;
+    final pots = f != null && f.holds(const HiddenPots())
+        ? f.previous.pots
+        : t.pots;
+    final chipSet = ui.config.chipSet;
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = constraints.biggest;
@@ -88,6 +133,26 @@ class PokerTable extends StatelessWidget {
           return Offset(x, y);
         }
 
+        const betBox = Size(70, 28);
+        final slotOf = {for (final slot in slots) slot.seat: slot};
+        Offset? centerOf(Spot spot) => switch (spot) {
+          SeatSpot(:final seat) => switch (slotOf[seat]) {
+            final slot? =>
+              at(slot.position, seatSize) + Offset(seatSize.width / 2, 29),
+            null => null,
+          },
+          BetSpot(:final seat) => switch (slotOf[seat]) {
+            final slot? =>
+              at(slot.bet, betBox) +
+                  Offset(betBox.width / 2, betBox.height / 2),
+            null => null,
+          },
+          PotSpot() => Offset(
+            size.width / 2,
+            size.height / 2 + cardWidth * 0.7 + 16,
+          ),
+        };
+
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -95,10 +160,11 @@ class PokerTable extends StatelessWidget {
             Align(
               child: BoardView(
                 board: t.board,
-                pots: t.pots,
+                pots: pots,
                 potTotal: t.potTotal,
-                chipSet: ui.config.chipSet,
+                chipSet: chipSet,
                 highlight: highlight,
+                flips: f?.flips ?? const {},
                 cardWidth: cardWidth,
                 caption: switch (ui.currentResult) {
                   final result?
@@ -110,16 +176,16 @@ class PokerTable extends StatelessWidget {
               ),
             ),
             for (final slot in slots)
-              if (ui.seat(slot.seat) case final s? when s.bet > 0)
+              if (ui.seat(slot.seat) case final s? when _betOf(s) > 0)
                 Positioned(
-                  left: at(slot.bet, const Size(70, 28)).dx,
-                  top: at(slot.bet, const Size(70, 28)).dy,
-                  width: 70,
-                  height: 28,
+                  left: at(slot.bet, betBox).dx,
+                  top: at(slot.bet, betBox).dy,
+                  width: betBox.width,
+                  height: betBox.height,
                   child: Center(
                     child: ChipStackView(
-                      amount: s.bet,
-                      chipSet: ui.config.chipSet,
+                      amount: _betOf(s),
+                      chipSet: chipSet,
                       chipWidth: 13,
                     ),
                   ),
@@ -132,16 +198,95 @@ class PokerTable extends StatelessWidget {
                   top: at(slot.position, seatSize).dy,
                   child: SeatTile(
                     seat: s,
+                    stack: _stackOf(s),
                     badges: badgesOf(t, s.seat),
                     timer: _timerFor(s),
                     isMe: s.seat == ui.mySeat,
+                    showCards: f == null || !f.holds(HiddenCards(s.seat)),
                     shown: shown[s.seat],
                     won: won[s.seat],
+                    allIn:
+                        s.status == SeatStatus.allIn &&
+                        t.phase != WirePhase.complete,
+                    reducedMotion: reducedMotion,
                   ),
                 ),
+            if (f != null)
+              for (final (flight, progress) in f.active)
+                if ((centerOf(flight.from), centerOf(flight.to)) case (
+                  final from?,
+                  final to?,
+                ))
+                  _FlightView(
+                    flight: flight,
+                    position: Offset.lerp(
+                      from,
+                      to,
+                      _curveOf(flight).transform(progress),
+                    )!,
+                    progress: progress,
+                    chipSet: chipSet,
+                  ),
           ],
         );
       },
+    );
+  }
+}
+
+Curve _curveOf(Flight flight) => switch (flight) {
+  ChipFlight(to: PotSpot()) => Curves.easeInOutCubic,
+  ChipFlight(from: PotSpot()) => Curves.easeInOutCubic,
+  ChipFlight() => Curves.easeOutCubic,
+  CardFlight() => Curves.easeOut,
+};
+
+/// Objet en vol, centré sur [position].
+class _FlightView extends StatelessWidget {
+  const _FlightView({
+    required this.flight,
+    required this.position,
+    required this.progress,
+    required this.chipSet,
+  });
+
+  final Flight flight;
+  final Offset position;
+  final double progress;
+  final ChipSet chipSet;
+
+  @override
+  Widget build(BuildContext context) {
+    final child = switch (flight) {
+      ChipFlight(:final single?) => ChipStackView(
+        amount: displayableAmount(single.value, chipSet),
+        chipSet: chipSet,
+        chipWidth: 13,
+        maxStacks: 1,
+        showLabel: false,
+      ),
+      ChipFlight(:final amount) => ChipStackView(
+        amount: displayableAmount(amount, chipSet),
+        chipSet: chipSet,
+        chipWidth: 13,
+        showLabel: false,
+      ),
+      CardFlight() => Transform.rotate(
+        angle: (1 - progress) * 0.8,
+        child: const PlayingCardView(width: 22),
+      ),
+    };
+    return Positioned(
+      left: position.dx,
+      top: position.dy,
+      child: IgnorePointer(
+        child: ExcludeSemantics(
+          child: FractionalTranslation(
+            translation: const Offset(-0.5, -0.5),
+            child: child,
+          ),
+        ),
+      ),
     );
   }
 }

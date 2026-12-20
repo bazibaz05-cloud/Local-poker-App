@@ -66,8 +66,12 @@ Widget _frame(Widget child, {LocalStore? store}) => RepaintBoundary(
   ),
 );
 
-Future<void> _shot(WidgetTester tester, String name) async {
-  await tester.pump(const Duration(milliseconds: 300));
+Future<void> _shot(
+  WidgetTester tester,
+  String name, {
+  Duration settle = const Duration(milliseconds: 300),
+}) async {
+  await tester.pump(settle);
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_key));
   await tester.runAsync(() async {
     final image = await boundary.toImage(pixelRatio: 2);
@@ -314,6 +318,88 @@ void main() {
       ),
     );
     await _shot(tester, '11_erreur');
+  });
+
+  /// Capture d'une animation : l'état choisi par [pick] arrive, et l'image
+  /// est prise [at] plus tard.
+  Future<void> animated(
+    WidgetTester tester,
+    String name,
+    HostHarness h,
+    String pseudo,
+    bool Function(TableStatePayload state) pick,
+    Duration at,
+  ) async {
+    final sent = h.links[pseudo]!.sent;
+    final i = sent.indexWhere(
+      (m) =>
+          m.type == MessageType.tableState &&
+          pick(TableStatePayload.fromJson(m.payload)),
+    );
+    Widget body(TableUi ui) => _frame(
+      PokerLocalApp(
+        home: TableBody(ui: ui, commands: TableCommands.none, haptics: false),
+      ),
+    );
+    usePhoneSize(tester);
+    await tester.pumpWidget(body(uiOf(h, pseudo, messages: i)));
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpWidget(body(uiOf(h, pseudo, messages: i + 1)));
+    await _shot(tester, name, settle: at);
+  }
+
+  bool has(TableStatePayload s, TableEventType type) =>
+      s.events.any((e) => e.type == type);
+
+  testWidgets('animation : distribution', (tester) async {
+    final h = playingTable(6);
+    await animated(
+      tester,
+      '13_anim_distribution',
+      h,
+      'Alice',
+      (s) => has(s, TableEventType.deal),
+      const Duration(milliseconds: 520),
+    );
+  });
+
+  testWidgets('animation : flop retourné', (tester) async {
+    final h = playingTable(4);
+    for (var i = 0; i < 8 && h.host.lastTableState!.board.isEmpty; i++) {
+      final who = h.toAct;
+      final o = h.links[who]!.lastRequest!.options;
+      h.act(
+        who,
+        o.canCheck ? const PlayerAction.check() : const PlayerAction.call(),
+      );
+      h.untilBetting();
+    }
+    await animated(
+      tester,
+      '14_anim_flop',
+      h,
+      'Alice',
+      (s) => has(s, TableEventType.board),
+      const Duration(milliseconds: 160),
+    );
+  });
+
+  testWidgets('animation : ramassage et tapis', (tester) async {
+    final h = playingTable(3, seed: 2);
+    h.act(h.toAct, const PlayerAction.allIn());
+    h.untilBetting();
+    h.act(h.toAct, const PlayerAction.call());
+    h.untilBetting();
+    h.act(h.toAct, const PlayerAction.fold());
+    h.untilBetting();
+    await animated(
+      tester,
+      '15_anim_ramassage_tapis',
+      h,
+      'Alice',
+      (s) => has(s, TableEventType.collect),
+      const Duration(milliseconds: 200),
+    );
   });
 
   testWidgets('réglages', (tester) async {

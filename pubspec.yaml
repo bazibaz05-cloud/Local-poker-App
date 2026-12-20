@@ -32,3 +32,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Sons de remplacement générés par tool/generate_placeholder_sounds.dart.
+  assets:
+    - assets/sounds/
