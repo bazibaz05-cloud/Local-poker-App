@@ -1,0 +1,157 @@
+import 'dart:async';
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+
+import '../../app/router.dart';
+import '../../app/session/session_controller.dart';
+import '../../app/settings/settings_controller.dart';
+import '../../app/textes.dart';
+import '../../app/theme.dart';
+import '../../network/network.dart';
+import '../table/cards/playing_card.dart';
+
+/// Accueil : créer, rejoindre, reprendre, réglages (et démo en debug).
+class HomeScreen extends ConsumerWidget {
+  /// Crée l'écran.
+  const HomeScreen({super.key, this.showDemo = kDebugMode});
+
+  /// Affiche « Partie de démonstration » (versions de debug).
+  final bool showDemo;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final saved = ref.watch(savedSessionProvider);
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 460),
+            child: ListView(
+              padding: const EdgeInsets.fromLTRB(24, 32, 24, 24),
+              children: [
+                const _Logo(),
+                const SizedBox(height: 12),
+                Text(
+                  Textes.appName,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.displaySmall?.copyWith(
+                    fontWeight: FontWeight.w800,
+                    color: AppColors.text,
+                  ),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  Textes.homeTagline,
+                  textAlign: TextAlign.center,
+                  style: Theme.of(context).textTheme.bodyLarge
+                      ?.copyWith(color: AppColors.textMuted),
+                ),
+                const SizedBox(height: 36),
+                if (saved != null) ...[
+                  FilledButton.icon(
+                    icon: const Icon(Icons.replay),
+                    label: Text('${Textes.resumeGame} (${saved.pseudo})'),
+                    onPressed: () => _resume(context, ref, saved),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                FilledButton.icon(
+                  icon: const Icon(Icons.add_circle_outline),
+                  label: const Text(Textes.createTable),
+                  onPressed: () => Navigator.pushNamed(context, Routes.create),
+                ),
+                const SizedBox(height: 14),
+                FilledButton.tonalIcon(
+                  icon: const Icon(Icons.qr_code_scanner),
+                  label: const Text(Textes.joinTable),
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size(64, minActionButtonHeight),
+                  ),
+                  onPressed: () => Navigator.pushNamed(context, Routes.join),
+                ),
+                const SizedBox(height: 14),
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.settings),
+                  label: const Text(Textes.settings),
+                  onPressed: () =>
+                      Navigator.pushNamed(context, Routes.settings),
+                ),
+                if (showDemo) ...[
+                  const SizedBox(height: 28),
+                  TextButton.icon(
+                    icon: const Icon(Icons.smart_toy_outlined),
+                    label: const Text(
+                      '${Textes.demoGame}\n${Textes.demoHint}',
+                      textAlign: TextAlign.center,
+                    ),
+                    onPressed: () => _demo(context, ref),
+                  ),
+                ],
+                const SizedBox(height: 32),
+                const Text(
+                  Textes.fakeChips,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _resume(BuildContext context, WidgetRef ref, SavedSession saved) {
+    unawaited(
+      ref
+          .read(sessionProvider.notifier)
+          .resumeSaved(saved)
+          .catchError((Object _) {}),
+    );
+    unawaited(Navigator.pushNamed(context, Routes.session));
+  }
+
+  void _demo(BuildContext context, WidgetRef ref) {
+    final pseudo = ref.read(settingsProvider).lastPseudo;
+    unawaited(
+      ref
+          .read(sessionProvider.notifier)
+          .startDemo(pseudo: pseudo.isEmpty ? 'Moi' : pseudo)
+          .catchError((Object e) {
+            if (context.mounted) {
+              ScaffoldMessenger.of(context)
+                  .showSnackBar(SnackBar(content: Text('$e')));
+            }
+          }),
+    );
+    unawaited(Navigator.pushNamed(context, Routes.session));
+  }
+}
+
+class _Logo extends StatelessWidget {
+  const _Logo();
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: SizedBox(
+      height: 110,
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Transform.rotate(
+            angle: -0.16,
+            alignment: Alignment.bottomCenter,
+            child: PlayingCardView.code('As', width: 62),
+          ),
+          Transform.rotate(
+            angle: 0.16,
+            alignment: Alignment.bottomCenter,
+            child: PlayingCardView.code('Ah', width: 62),
+          ),
+        ],
+      ),
+    ),
+  );
+}

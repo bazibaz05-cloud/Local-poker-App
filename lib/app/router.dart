@@ -1,0 +1,57 @@
+import 'package:material_ui/material_ui.dart';
+
+import '../features/connection/session_screen.dart';
+import '../features/home/home_screen.dart';
+import '../features/lobby/create_table_screen.dart';
+import '../features/lobby/host_network_screen.dart';
+import '../features/lobby/join_screen.dart';
+import '../features/lobby/manual_join_screen.dart';
+import '../features/lobby/scan_screen.dart';
+import 'settings/settings_screen.dart';
+
+/// Routes nommées (Navigator, sans paquet de routage).
+abstract final class Routes {
+  /// Accueil.
+  static const home = '/';
+
+  /// Création d'une table.
+  static const create = '/create';
+
+  /// Choix du réseau de l'hôte (argument : `TableDraft`).
+  static const hostNetwork = '/create/network';
+
+  /// Rejoindre une table.
+  static const join = '/join';
+
+  /// Scan du QR code (renvoie un `JoinInfo`).
+  static const scan = '/join/scan';
+
+  /// Saisie manuelle de l'adresse (argument facultatif : `ManualJoinArgs`).
+  static const manual = '/join/manual';
+
+  /// Session en cours : connexion, salon, table, fin de partie.
+  static const session = '/session';
+
+  /// Réglages.
+  static const settings = '/settings';
+
+  /// Construit la page d'une route.
+  static Route<Object?>? onGenerateRoute(RouteSettings settings) {
+    final Widget page = switch (settings.name) {
+      home => const HomeScreen(),
+      create => const CreateTableScreen(),
+      hostNetwork => HostNetworkScreen(
+        draft: settings.arguments! as TableDraft,
+      ),
+      join => const JoinScreen(),
+      scan => const ScanScreen(),
+      manual => ManualJoinScreen(
+        initial: settings.arguments as ManualJoinArgs?,
+      ),
+      session => const SessionScreen(),
+      Routes.settings => const SettingsScreen(),
+      _ => const HomeScreen(),
+    };
+    return MaterialPageRoute<Object?>(settings: settings, builder: (_) => page);
+  }
+}
