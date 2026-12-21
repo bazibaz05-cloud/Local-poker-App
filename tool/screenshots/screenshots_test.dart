@@ -6,6 +6,7 @@
 // Les images vont dans `build/screenshots/` (ou dans le dossier donné par la
 // variable d'environnement SCREENSHOT_DIR). Ce n'est pas un test : rien n'est
 // vérifié, il sert à relire l'interface sans téléphone.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -410,5 +411,65 @@ void main() {
     );
     await _shot(tester, '12_reglages');
     expect(SettingsController.storageKey, isNotEmpty);
+  });
+
+  testWidgets('réglages : mode développeur', (tester) async {
+    usePhoneSize(tester);
+    final store = MemoryStore({
+      SettingsController.storageKey: jsonEncode({
+        'developerMode': true,
+        'demoBots': 3,
+        'fastBots': true,
+      }),
+    });
+    await tester.pumpWidget(
+      _frame(const PokerLocalApp(initialRoute: '/settings'), store: store),
+    );
+    await tester.scrollUntilVisible(find.text(Textes.demoBots), 200);
+    await _shot(tester, '16_reglages_developpeur');
+  });
+
+  testWidgets('salon de l’hôte : bots du mode développeur', (tester) async {
+    usePhoneSize(tester);
+    final session = (await tester.runAsync(
+      () => HostSession.start(
+        config: TableConfig(),
+        network: const HostNetwork(ip: '192.168.1.24'),
+        loopbackOnly: true,
+      ),
+    ))!;
+    for (final name in ['Léa', 'Bot Camille', 'Bot Malik']) {
+      final link = FakeLink(name);
+      session.host.attach(link);
+      session.host.handle(
+        link,
+        ProtocolMessage(
+          type: MessageType.join,
+          seq: 0,
+          tableId: session.host.tableId,
+          payload: JoinPayload(pseudo: name).toJson(),
+        ),
+      );
+    }
+    await tester.pumpWidget(
+      _frame(
+        PokerLocalApp(
+          home: Scaffold(
+            appBar: AppBar(title: const Text(Textes.lobbyTitle)),
+            body: HostLobbyView(
+              session: session,
+              lobby: session.host.lobbyState,
+              myId: null,
+              onStart: () {},
+              onKick: (_) {},
+              onAddBot: () {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.scrollUntilVisible(find.text(Textes.startGame), 300);
+    await _shot(tester, '17_salon_bots');
+    await tester.runAsync(session.close);
   });
 }

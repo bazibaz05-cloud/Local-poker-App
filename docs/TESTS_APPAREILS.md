@@ -105,9 +105,22 @@ rejoindre un Wi-Fi automatiquement » et propose « J'ai rejoint le Wi-Fi ».
 | 7.6 | Grand texte (Réglages > Accessibilité > taille du texte au maximum). | La table reste lisible, sans texte coupé ni débordement ; la taille est plafonnée à la table. |
 | 7.7 | TalkBack (Android) ou VoiceOver (iOS) à la table. | Les cartes, les sièges, les montants et les boutons d'action sont annoncés en français. |
 
-## 8. Partie complète
+## 8. Mode développeur et bots
 
-- 8 téléphones (ou 4 téléphones et la démonstration) : une partie jusqu'au bout, avec au moins
+| # | Action | Résultat attendu |
+|---|---|---|
+| 8.1 | Version installée (APK), mode développeur désactivé. | Pas de « Partie de démonstration » sur l'accueil, pas de « Ajouter un bot » dans le salon. |
+| 8.2 | Réglages > « Mode développeur », 3 bots, puis Accueil. | « Partie de démonstration — Vous contre 3 bots » ; la partie démarre à 4. |
+| 8.3 | Hôte : créer une table, « Ajouter un bot » deux fois. | « Bot … » apparaissent dans le salon de l'hôte **et** des autres téléphones. |
+| 8.4 | Ajouter des bots jusqu'au maximum de joueurs. | Bouton grisé ; une tentative en trop affiche « La table est complète. ». |
+| 8.5 | « Exclure » un bot dans le salon. | Il disparaît partout. |
+| 8.6 | 2 téléphones et 4 bots : jouer plusieurs mains. | Les bots jouent à leur tour ; les sons et animations de leurs actions s'affichent sur les autres téléphones. |
+| 8.7 | « Bots rapides » activé. | Les bots répondent en moins d'une demi-seconde. |
+| 8.8 | Hôte sans « Je joue aussi », 3 bots. | L'hôte regarde une partie entre bots jusqu'à la fin. |
+
+## 9. Partie complète
+
+- 8 téléphones (ou 2 téléphones et des bots du mode développeur) : une partie jusqu'au bout, avec au moins
   un tapis multiple (pots secondaires), une pause de l'hôte, un joueur qui quitte et revient.
 - Vérifier que l'appli n'utilise jamais internet : mode avion puis Wi-Fi seul sur tous les
   téléphones.

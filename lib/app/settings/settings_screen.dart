@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../textes.dart';
+import 'app_settings.dart';
 import 'settings_controller.dart';
 
 /// Écran des réglages (persistés localement).
@@ -62,8 +63,45 @@ class SettingsScreen extends ConsumerWidget {
             title: Text(Textes.about),
             subtitle: Text(Textes.aboutText),
           ),
+          const Divider(),
+          ..._developer(settings, controller),
         ],
       ),
     );
+  }
+
+  /// Section « Développeur » : le mode, puis ses options s'il est activé.
+  List<Widget> _developer(AppSettings settings, SettingsController controller) {
+    return [
+      SwitchListTile(
+        title: const Text(Textes.developerMode),
+        subtitle: const Text(Textes.developerModeHint),
+        value: settings.developerMode,
+        onChanged: (v) =>
+            controller.update((s) => s.copyWith(developerMode: v)),
+      ),
+      if (settings.developerMode) ...[
+        SwitchListTile(
+          title: const Text(Textes.fastBots),
+          subtitle: const Text(Textes.fastBotsHint),
+          value: settings.fastBots,
+          onChanged: (v) => controller.update((s) => s.copyWith(fastBots: v)),
+        ),
+        ListTile(
+          title: const Text(Textes.demoBots),
+          trailing: Text(Textes.botCount(settings.demoBots)),
+          subtitle: Slider(
+            value: settings.demoBots.toDouble(),
+            min: AppSettings.minDemoBots.toDouble(),
+            max: AppSettings.maxDemoBots.toDouble(),
+            divisions: AppSettings.maxDemoBots - AppSettings.minDemoBots,
+            label: Textes.botCount(settings.demoBots),
+            semanticFormatterCallback: (v) => Textes.botCount(v.round()),
+            onChanged: (v) =>
+                controller.update((s) => s.copyWith(demoBots: v.round())),
+          ),
+        ),
+      ],
+    ];
   }
 }

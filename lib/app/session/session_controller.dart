@@ -12,6 +12,7 @@ import '../../platform/platform_providers.dart';
 import '../../platform/wifi_channel.dart';
 import '../settings/local_store.dart';
 import '../settings/settings_controller.dart';
+import '../textes.dart';
 import 'client_view.dart';
 import 'host_session.dart';
 
@@ -120,7 +121,8 @@ final class SessionState {
   /// Connexion du joueur de ce téléphone (absente si l'hôte ne joue pas).
   final PokerClient? client;
 
-  /// Bots de la démo.
+  /// Bots joués par ce téléphone (démo, ou ajoutés au salon en mode
+  /// développeur).
   final List<BotClient> bots;
 
   /// Tentative d'entrée (joueur) : cible, pseudo, étape Wi-Fi.
@@ -139,6 +141,16 @@ final class SessionState {
     client: client,
     bots: bots,
     joining: attempt,
+    alert: alert,
+  );
+
+  /// Copie avec une autre liste de bots.
+  SessionState withBots(List<BotClient> value) => SessionState(
+    role: role,
+    host: host,
+    client: client,
+    bots: List.unmodifiable(value),
+    joining: joining,
     alert: alert,
   );
 
@@ -188,6 +200,7 @@ final class SessionController extends Notifier<SessionState> {
   late HotspotChannel _hotspot;
   var _current = SessionState.none;
   StreamSubscription<void>? _alertSub;
+  final _random = Random();
 
   @override
   SessionState build() {
@@ -376,8 +389,13 @@ final class SessionController extends Notifier<SessionState> {
     }
   }
 
-  /// Lance une partie de démonstration contre [botCount] bots.
-  Future<void> startDemo({required String pseudo, int botCount = 5}) async {
+  /// Lance une partie de démonstration contre [botCount] bots (1 à 7),
+  /// rapides si [fastBots].
+  Future<void> startDemo({
+    required String pseudo,
+    int botCount = 5,
+    bool fastBots = false,
+  }) async {
     await end();
     final host = await HostSession.start(
       config: TableConfig(
@@ -389,21 +407,10 @@ final class SessionController extends Notifier<SessionState> {
       loopbackOnly: true,
     );
     final client = PokerClient();
-    final random = Random();
-    final strategies = BotStrategy.all.values.toList();
-    final names = [..._botNames]..shuffle(random);
+    final names = [..._botNames]..shuffle(_random);
     final bots = [
       for (var i = 0; i < botCount.clamp(1, 7); i++)
-        BotClient(
-          name: names[i],
-          strategy: strategies[random.nextInt(strategies.length)](),
-          random: Random(random.nextInt(1 << 31)),
-          ledger: SimulationLedger(),
-          clock: SystemClock(),
-          timings: const ClientTimings(),
-          actionTimeout: host.host.config.actionTimeout,
-          thinkTime: const Duration(milliseconds: 2500),
-        ),
+        _newBot(host, names[i], fast: fastBots),
     ];
     state = SessionState(
       role: SessionRole.demo,
@@ -422,6 +429,59 @@ final class SessionController extends Notifier<SessionState> {
     }
   }
 
+  /// Mode développeur : ajoute au salon de la table hébergée ici un bot
+  /// joué par ce téléphone (rapide si [fast]). Il se connecte en boucle
+  /// locale comme un joueur ordinaire ; son pseudo commence par « Bot ».
+  ///
+  /// Échoue avec une [ClientFailure] si l'hôte le refuse (table complète,
+  /// partie lancée).
+  Future<void> addBot({bool fast = false}) async {
+    final host = state.host;
+    if (host == null) return;
+    final taken = {for (final b in state.bots) b.name};
+    final names = [
+      for (final n in _botNames)
+        if (!taken.contains('${Textes.botPrefix} $n')) '${Textes.botPrefix} $n',
+    ]..shuffle(_random);
+    if (names.isEmpty) {
+      throw ClientFailure(ErrorCode.tablePleine.messageFr);
+    }
+    final bot = _newBot(host, names.first, fast: fast);
+    state = state.withBots([...state.bots, bot]);
+    try {
+      await bot.join(host.loopbackTarget);
+    } on Object {
+      await bot.stop();
+      if (identical(state.host, host)) {
+        state = state.withBots([
+          for (final b in state.bots)
+            if (!identical(b, bot)) b,
+        ]);
+      }
+      rethrow;
+    }
+  }
+
+  BotClient _newBot(HostSession host, String name, {required bool fast}) {
+    final strategies = BotStrategy.all.values.toList();
+    return BotClient(
+      name: name,
+      strategy: strategies[_random.nextInt(strategies.length)](),
+      random: Random(_random.nextInt(1 << 31)),
+      ledger: SimulationLedger(),
+      clock: SystemClock(),
+      timings: const ClientTimings(),
+      actionTimeout: host.host.config.actionTimeout,
+      thinkTime: fast ? fastBotThinkTime : botThinkTime,
+    );
+  }
+
+  /// Temps de réflexion maximal d'un bot.
+  static const botThinkTime = Duration(milliseconds: 2500);
+
+  /// Temps de réflexion maximal d'un bot rapide.
+  static const fastBotThinkTime = Duration(milliseconds: 400);
+
   // ---------------------------------------------------------------------------
   // Commandes de l'hôte (appels directs, décision D10)
   // ---------------------------------------------------------------------------
@@ -435,8 +495,19 @@ final class SessionController extends Notifier<SessionState> {
   /// Reprend après une pause.
   bool resume() => state.host?.host.resume() ?? false;
 
-  /// Exclut un joueur.
-  void kick(String playerId) => state.host?.host.kick(playerId);
+  /// Exclut un joueur. Un bot de ce téléphone est aussi arrêté.
+  void kick(String playerId) {
+    state.host?.host.kick(playerId);
+    final bot = state.bots
+        .where((b) => b.client.session?.playerId == playerId)
+        .firstOrNull;
+    if (bot == null) return;
+    state = state.withBots([
+      for (final b in state.bots)
+        if (!identical(b, bot)) b,
+    ]);
+    unawaited(bot.stop());
+  }
 
   // ---------------------------------------------------------------------------
   // Commandes du joueur

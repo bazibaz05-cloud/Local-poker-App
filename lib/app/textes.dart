@@ -15,7 +15,8 @@ abstract final class Textes {
   static const resumeGame = 'Reprendre la partie en cours';
   static const settings = 'Réglages';
   static const demoGame = 'Partie de démonstration';
-  static const demoHint = 'Vous contre 5 bots, sur ce téléphone';
+  static String demoHint(int bots) =>
+      'Vous contre $bots bot${bots > 1 ? 's' : ''}, sur ce téléphone';
   static const homeTagline = "Texas Hold'em No-Limit entre amis, sans Internet";
 
   // Création
@@ -77,6 +78,8 @@ abstract final class Textes {
   static const verificationCode = 'Code de vérification';
   static const players = 'Joueurs';
   static const kick = 'Exclure';
+  static const addBot = 'Ajouter un bot';
+  static const botPrefix = 'Bot';
   static const startGame = 'Lancer la partie';
   static const needTwoPlayers = 'Il faut au moins 2 joueurs.';
   static const waitingForHost = 'En attente du lancement par l’hôte…';
@@ -209,6 +212,17 @@ abstract final class Textes {
   static const allSoundsHereHint =
       'Sinon, chaque téléphone ne joue que ses propres sons, et l’hôte les '
       'sons de la table (évite l’écho).';
+  static const developer = 'Développeur';
+  static const developerMode = 'Mode développeur';
+  static const developerModeHint =
+      'Affiche la partie de démonstration sur l’accueil et le bouton '
+      '« Ajouter un bot » dans le salon, pour tester avec peu de '
+      'téléphones.';
+  static const fastBots = 'Bots rapides';
+  static const fastBotsHint =
+      'Les bots jouent presque sans attendre (sinon jusqu’à 2,5 s).';
+  static const demoBots = 'Bots de la démonstration';
+  static String botCount(int bots) => '$bots bot${bots > 1 ? 's' : ''}';
   static const about = 'À propos';
   static const aboutText =
       'Poker Local fonctionne uniquement en réseau local, sans Internet ni '

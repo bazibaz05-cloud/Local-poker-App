@@ -12,7 +12,16 @@ final class AppSettings {
     this.lastPseudo = '',
     this.lastSsid = '',
     this.lastPassword = '',
+    this.developerMode = false,
+    this.demoBots = 5,
+    this.fastBots = false,
   });
+
+  /// Nombre minimal de bots de la démonstration.
+  static const minDemoBots = 1;
+
+  /// Nombre maximal de bots de la démonstration (table de 8).
+  static const maxDemoBots = 7;
 
   /// Lit les réglages enregistrés (les valeurs absentes ou invalides
   /// reprennent leur valeur par défaut).
@@ -24,6 +33,7 @@ final class AppSettings {
     }
 
     final volume = json['volume'];
+    final demoBots = json['demoBots'];
     return AppSettings(
       soundOn: read('soundOn', d.soundOn),
       volume: volume is num ? volume.toDouble().clamp(0.0, 1.0) : d.volume,
@@ -33,6 +43,11 @@ final class AppSettings {
       lastPseudo: read('lastPseudo', d.lastPseudo),
       lastSsid: read('lastSsid', d.lastSsid),
       lastPassword: read('lastPassword', d.lastPassword),
+      developerMode: read('developerMode', d.developerMode),
+      demoBots: demoBots is int
+          ? demoBots.clamp(minDemoBots, maxDemoBots)
+          : d.demoBots,
+      fastBots: read('fastBots', d.fastBots),
     );
   }
 
@@ -60,6 +75,15 @@ final class AppSettings {
   /// Dernier mot de passe Wi-Fi saisi (hôte iOS).
   final String lastPassword;
 
+  /// Mode développeur : partie de démonstration et bots à la table.
+  final bool developerMode;
+
+  /// Nombre de bots de la partie de démonstration (1 à 7).
+  final int demoBots;
+
+  /// Bots rapides : ils répondent presque sans attendre.
+  final bool fastBots;
+
   /// Copie modifiée.
   AppSettings copyWith({
     bool? soundOn,
@@ -70,6 +94,9 @@ final class AppSettings {
     String? lastPseudo,
     String? lastSsid,
     String? lastPassword,
+    bool? developerMode,
+    int? demoBots,
+    bool? fastBots,
   }) => AppSettings(
     soundOn: soundOn ?? this.soundOn,
     volume: volume ?? this.volume,
@@ -79,6 +106,9 @@ final class AppSettings {
     lastPseudo: lastPseudo ?? this.lastPseudo,
     lastSsid: lastSsid ?? this.lastSsid,
     lastPassword: lastPassword ?? this.lastPassword,
+    developerMode: developerMode ?? this.developerMode,
+    demoBots: (demoBots ?? this.demoBots).clamp(minDemoBots, maxDemoBots),
+    fastBots: fastBots ?? this.fastBots,
   );
 
   /// Représentation JSON.
@@ -91,6 +121,9 @@ final class AppSettings {
     'lastPseudo': lastPseudo,
     'lastSsid': lastSsid,
     'lastPassword': lastPassword,
+    'developerMode': developerMode,
+    'demoBots': demoBots,
+    'fastBots': fastBots,
   };
 
   @override
@@ -103,7 +136,10 @@ final class AppSettings {
       other.allSoundsHere == allSoundsHere &&
       other.lastPseudo == lastPseudo &&
       other.lastSsid == lastSsid &&
-      other.lastPassword == lastPassword;
+      other.lastPassword == lastPassword &&
+      other.developerMode == developerMode &&
+      other.demoBots == demoBots &&
+      other.fastBots == fastBots;
 
   @override
   int get hashCode => Object.hash(
@@ -115,5 +151,8 @@ final class AppSettings {
     lastPseudo,
     lastSsid,
     lastPassword,
+    developerMode,
+    demoBots,
+    fastBots,
   );
 }

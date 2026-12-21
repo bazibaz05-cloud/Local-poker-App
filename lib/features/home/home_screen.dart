@@ -12,17 +12,21 @@ import '../../app/theme.dart';
 import '../../network/network.dart';
 import '../table/cards/playing_card.dart';
 
-/// Accueil : créer, rejoindre, reprendre, réglages (et démo en debug).
+/// Accueil : créer, rejoindre, reprendre, réglages (et démo en mode
+/// développeur).
 class HomeScreen extends ConsumerWidget {
   /// Crée l'écran.
-  const HomeScreen({super.key, this.showDemo = kDebugMode});
+  const HomeScreen({super.key, this.debugBuild = kDebugMode});
 
-  /// Affiche « Partie de démonstration » (versions de debug).
-  final bool showDemo;
+  /// Version de debug : la démonstration est toujours proposée. Sinon,
+  /// seulement en mode développeur.
+  final bool debugBuild;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final saved = ref.watch(savedSessionProvider);
+    final settings = ref.watch(settingsProvider);
+    final showDemo = debugBuild || settings.developerMode;
     return Scaffold(
       body: SafeArea(
         child: Center(
@@ -82,8 +86,9 @@ class HomeScreen extends ConsumerWidget {
                   const SizedBox(height: 28),
                   TextButton.icon(
                     icon: const Icon(Icons.smart_toy_outlined),
-                    label: const Text(
-                      '${Textes.demoGame}\n${Textes.demoHint}',
+                    label: Text(
+                      '${Textes.demoGame}\n'
+                      '${Textes.demoHint(settings.demoBots)}',
                       textAlign: TextAlign.center,
                     ),
                     onPressed: () => _demo(context, ref),
@@ -114,11 +119,16 @@ class HomeScreen extends ConsumerWidget {
   }
 
   void _demo(BuildContext context, WidgetRef ref) {
-    final pseudo = ref.read(settingsProvider).lastPseudo;
+    final settings = ref.read(settingsProvider);
+    final pseudo = settings.lastPseudo;
     unawaited(
       ref
           .read(sessionProvider.notifier)
-          .startDemo(pseudo: pseudo.isEmpty ? 'Moi' : pseudo)
+          .startDemo(
+            pseudo: pseudo.isEmpty ? 'Moi' : pseudo,
+            botCount: settings.demoBots,
+            fastBots: settings.fastBots,
+          )
           .catchError((Object e) {
             if (context.mounted) {
               ScaffoldMessenger.of(context)

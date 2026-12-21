@@ -143,6 +143,7 @@ class HostLobbyView extends StatelessWidget {
     required this.myId,
     required this.onStart,
     required this.onKick,
+    this.onAddBot,
     super.key,
   });
 
@@ -160,6 +161,9 @@ class HostLobbyView extends StatelessWidget {
 
   /// Exclusion d'un joueur.
   final void Function(LobbyPlayer player) onKick;
+
+  /// Ajout d'un bot (mode développeur seulement, sinon `null`).
+  final VoidCallback? onAddBot;
 
   @override
   Widget build(BuildContext context) {
@@ -218,6 +222,17 @@ class HostLobbyView extends StatelessWidget {
         ),
         const Divider(),
         LobbyPlayerList(lobby: lobby, myId: myId, onKick: onKick),
+        if (onAddBot case final addBot?)
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: OutlinedButton.icon(
+              onPressed: lobby.players.length < lobby.maxPlayers
+                  ? addBot
+                  : null,
+              icon: const Icon(Icons.smart_toy_outlined),
+              label: const Text(Textes.addBot),
+            ),
+          ),
         const Divider(),
         TableConfigSummary(config: lobby.config),
         const SizedBox(height: 16),

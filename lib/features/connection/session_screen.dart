@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/router.dart';
 import '../../app/session/client_view.dart';
 import '../../app/session/session_controller.dart';
+import '../../app/settings/settings_controller.dart';
 import '../../app/textes.dart';
 import '../../app/widgets/dialogs.dart';
 import '../../network/network.dart';
@@ -180,11 +181,26 @@ class SessionScreen extends ConsumerWidget {
   ) {
     final controller = ref.read(sessionProvider.notifier);
     if (host != null) {
+      final settings = ref.watch(settingsProvider);
       return HostLobbyView(
         session: host.session,
         lobby: host.lobby,
         myId: view?.playerId,
         onStart: controller.startGame,
+        onAddBot: settings.developerMode
+            ? () => unawaited(
+                controller.addBot(fast: settings.fastBots).catchError((
+                  Object e,
+                ) {
+                  if (!context.mounted) return;
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text(e is ClientFailure ? e.message : '$e'),
+                    ),
+                  );
+                }),
+              )
+            : null,
         onKick: (player) async {
           final ok = await confirmDialog(
             context,

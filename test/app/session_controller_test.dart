@@ -7,6 +7,7 @@ import 'package:poker_local/app/session/host_session.dart';
 import 'package:poker_local/app/session/session_controller.dart';
 import 'package:poker_local/app/settings/local_store.dart';
 import 'package:poker_local/app/settings/settings_controller.dart';
+import 'package:poker_local/app/textes.dart';
 import 'package:poker_local/features/connection/session_screen.dart';
 import 'package:poker_local/features/table/table_screen.dart';
 import 'package:poker_local/network/network.dart';
@@ -260,6 +261,79 @@ void main() {
     await eventually(
       () => container.read(clientViewProvider)!.myCards?.length == 2,
     );
+  });
+
+  test(
+    'mode développeur : bots ajoutés au salon, exclus, puis partie',
+    () async {
+      await controller().createTable(
+        config: TableConfig(),
+        network: const HostNetwork(ip: '127.0.0.1'),
+        playing: false,
+        pseudo: '',
+      );
+      for (var i = 0; i < 3; i++) {
+        await controller().addBot(fast: true);
+      }
+      List<LobbyPlayer> players() =>
+          container.read(hostViewProvider)!.lobby.players;
+      await eventually(() => players().length == 3);
+      final pseudos = [for (final p in players()) p.pseudo];
+      expect(pseudos, everyElement(startsWith('${Textes.botPrefix} ')));
+      expect(pseudos.toSet(), hasLength(3));
+      expect(container.read(sessionProvider).bots, hasLength(3));
+
+      // Exclusion d'un bot : retiré du salon et arrêté.
+      final kicked = players().first;
+      controller().kick(kicked.id);
+      await eventually(() => players().length == 2);
+      final bots = container.read(sessionProvider).bots;
+      expect(bots, hasLength(2));
+      expect([for (final b in bots) b.name], isNot(contains(kicked.pseudo)));
+
+      // Les deux bots jouent entre eux ; l'hôte regarde. Le minuteur
+      // d'action (30 s) n'a pas le temps d'expirer : ce sont bien les bots
+      // qui font avancer la main.
+      controller().startGame();
+      await eventually(() => page() == SessionPage.table);
+      await eventually(() {
+        final t = container.read(hostViewProvider)!.table;
+        return t != null &&
+            (t.handNumber >= 2 ||
+                (t.street != null && t.street != Street.preflop));
+      }, timeout: const Duration(seconds: 10));
+    },
+  );
+
+  test('mode développeur : table complète, le bot est refusé', () async {
+    await controller().createTable(
+      config: TableConfig(maxPlayers: 2),
+      network: const HostNetwork(ip: '127.0.0.1'),
+      playing: true,
+      pseudo: 'Hôte',
+    );
+    await controller().addBot();
+    await expectLater(
+      controller().addBot(),
+      throwsA(
+        isA<ClientFailure>().having(
+          (f) => f.code,
+          'code',
+          ErrorCode.tablePleine,
+        ),
+      ),
+    );
+    expect(container.read(sessionProvider).bots, hasLength(1));
+    await eventually(
+      () => container.read(hostViewProvider)!.lobby.players.length == 2,
+    );
+  });
+
+  test('démonstration : nombre de bots choisi', () async {
+    await controller().startDemo(pseudo: 'Moi', botCount: 2, fastBots: true);
+    await eventually(() => page() == SessionPage.table);
+    expect(container.read(clientViewProvider)!.game!.seats, hasLength(3));
+    expect(container.read(sessionProvider).bots, hasLength(2));
   });
 
   test('réglages enregistrés', () {

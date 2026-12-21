@@ -322,6 +322,7 @@ void main() {
         bool demo = false,
         AppSettings s = settings,
         RingerMode ringer = RingerMode.normal,
+        Set<int> botSeats = const {},
       }) => cueVolume(
         cue,
         settings: s,
@@ -329,6 +330,7 @@ void main() {
         mySeat: mySeat,
         isHost: isHost,
         demo: demo,
+        botSeats: botSeats,
       );
       expect(volume(mine, mySeat: 2), 0.8);
       expect(volume(mine, mySeat: 3), isNull);
@@ -340,6 +342,11 @@ void main() {
       expect(volume(mine, mySeat: 3, s: all), 0.8);
       expect(volume(table, s: all), 0.8);
       expect(volume(mine, mySeat: 5, demo: true), 0.8);
+      // Bots du mode développeur : leurs sons sortent chez l'hôte qui les
+      // joue, et nulle part ailleurs.
+      expect(volume(mine, isHost: true, botSeats: {2, 4}), 0.8);
+      expect(volume(mine, isHost: true, botSeats: {4}), isNull);
+      expect(volume(mine, mySeat: 3), isNull);
       // Son coupé, volume nul, mode silencieux ou vibreur.
       expect(
         volume(mine, mySeat: 2, s: const AppSettings(soundOn: false)),

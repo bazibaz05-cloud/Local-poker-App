@@ -8,7 +8,7 @@ rejoignent en scannant un QR code.
 
 - Android 10 (API 29) ou plus récent, iOS 16 ou plus récent, en mode portrait.
 - Interface entièrement en français.
-- Identifiant d'appli : `fr.pokerlocal.app`, version 1.0.0.
+- Identifiant d'appli : `fr.pokerlocal.app`, version 1.1.0.
 
 ## Sommaire
 
@@ -54,7 +54,9 @@ rejoignent en scannant un QR code.
   joueur et pendant le décompte.
 - **Accessibilité** : libellés pour TalkBack et VoiceOver (cartes, sièges, montants, actions),
   texte agrandi pris en charge (plafonné à 130 % à la table pour garder la disposition).
-- **Partie de démonstration** : vous contre 5 bots sur ce seul téléphone, pour découvrir l'appli.
+- **Mode développeur** (Réglages) : partie de démonstration contre 1 à 7 bots sur ce seul
+  téléphone, et bots ajoutés à une vraie table depuis le salon, pour tester avec peu de
+  téléphones.
 - **Réglages mémorisés** : sons et volume, vibrations, animations réduites, « Tous les sons sur
   ce téléphone », dernier pseudo, nom et mot de passe du partage de connexion iPhone.
 
@@ -169,6 +171,27 @@ défaut, chaque téléphone ne joue que ses propres sons (ses mises, son minuteu
 les sons de la table (distribution, tableau, gains), pour éviter l'écho de 8 téléphones posés
 côte à côte.
 
+### Mode développeur : tester avec des bots
+
+Réglages > « Mode développeur » (désactivé par défaut). Une fois activé :
+
+- **Accueil > « Partie de démonstration »** : vous contre des bots, sur ce seul téléphone, sans
+  réseau. Le nombre de bots (1 à 7) se règle dans « Bots de la démonstration ».
+- **Salon de l'hôte > « Ajouter un bot »** : un bot prend une place à la vraie table, comme un
+  joueur ordinaire. Il fonctionne avec tous les modes réseau : par exemple 2 téléphones et
+  4 bots pour une table de 6. Son pseudo commence par « Bot » sur tous les téléphones, et
+  « Exclure » le retire. Les bots sont joués par le téléphone de l'hôte ; si l'hôte ne joue
+  pas (« Je joue aussi » décoché), il peut regarder une partie entre bots.
+- **« Bots rapides »** : les bots répondent en moins d'une demi-seconde au lieu de 2,5 s au
+  plus, pour enchaîner les mains.
+
+Les bots jouent au hasard, prudemment, agressivement ou en poussant souvent leur tapis (style
+tiré au sort pour chacun). Ils ne servent qu'aux essais : ils ne trichent pas, ne voient que
+leurs propres cartes et passent par le même protocole chiffré que les joueurs.
+
+Dans les versions de débogage (`flutter run`), la partie de démonstration reste toujours
+proposée, même sans le mode développeur.
+
 ## Développement : commandes
 
 ```sh
@@ -279,3 +302,4 @@ dans [`docs/PLAN.md`](docs/PLAN.md), section des contraintes (C1 à C13).
 | 4b | Animations, sons générés, vibrations | terminée |
 | 5 | Canaux natifs Android (Kotlin) et iOS (Swift), manifeste, `Info.plist` | terminée (Android compilé, iOS à compiler sur Mac) |
 | 6 | Reconnexion et alertes réseau, cycle de vie, banque de temps, accessibilité, test d'intégration, documentation | terminée |
+| 1.1 | Mode développeur : démonstration réglable, bots à une vraie table, bots rapides | terminée |

@@ -66,16 +66,20 @@ final class SoundCue {
   String toString() => 'SoundCue(${sfx.name}, seat: $seat, +$delayMs ms)';
 }
 
-/// Vrai si ce téléphone doit jouer [cue] (décision D8).
+/// Vrai si ce téléphone doit jouer [cue] (décision D8). Les sons des
+/// [botSeats] (bots joués par ce téléphone, mode développeur) sortent ici,
+/// comme ceux de [mySeat].
 bool shouldPlay(
   SoundCue cue, {
   required int? mySeat,
   required bool isHost,
   required bool allSoundsHere,
+  Set<int> botSeats = const {},
 }) {
   if (allSoundsHere) return true;
   return switch (cue.scope) {
-    SoundScope.player => cue.seat != null && cue.seat == mySeat,
+    SoundScope.player =>
+      cue.seat != null && (cue.seat == mySeat || botSeats.contains(cue.seat)),
     SoundScope.table => isHost,
   };
 }

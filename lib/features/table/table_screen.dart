@@ -83,6 +83,7 @@ class TableScreen extends ConsumerWidget {
         mySeat: ui.mySeat,
         isHost: ui.isHost,
         demo: session.role == SessionRole.demo,
+        botSeats: {for (final bot in session.bots) ?bot.client.model.mySeat},
       );
       if (volume != null) {
         ref.read(soundServiceProvider).play(cue.sfx, volume: volume);
