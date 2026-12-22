@@ -8,9 +8,11 @@ import '../../../app/theme.dart';
 import '../effects/table_plan.dart';
 import '../table_screen.dart';
 import '../table_ui.dart';
+import 'beginner_design.dart';
 import 'console_design.dart';
 import 'design_host.dart';
 import 'design_model.dart';
+import 'light_design.dart';
 import 'minimal_design.dart';
 
 /// Couleur derrière le design (barre d'état, bords de l'écran).
@@ -19,8 +21,8 @@ Color designBackground(TableDesign design, DesignChoices choices) =>
       TableDesign.classique => AppColors.background,
       TableDesign.minimaliste => MinimalTheme.of(choices).background,
       TableDesign.console => ConsolePalette.of(choices).ground,
-      TableDesign.debutant => AppColors.background,
-      TableDesign.debutantLight => AppColors.background,
+      TableDesign.debutant => BeginnerTheme.of(choices).table,
+      TableDesign.debutantLight => LightTheme.of(choices).table,
       TableDesign.realiste => const Color(0xFF17131C),
     };
 
@@ -72,6 +74,8 @@ class DesignView extends StatelessWidget {
 
   Widget _build(DesignModel model) => switch (design) {
     TableDesign.console => ConsoleDesign(model: model),
+    TableDesign.debutant => BeginnerDesign(model: model),
+    TableDesign.debutantLight => LightDesign(model: model),
     _ => MinimalDesign(model: model),
   };
 }

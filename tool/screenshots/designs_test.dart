@@ -14,8 +14,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_local/app/settings/table_design.dart';
 import 'package:poker_local/features/design/design_screen.dart';
+import 'package:poker_local/features/table/designs/beginner_design.dart';
 import 'package:poker_local/features/table/designs/design_host.dart';
 import 'package:poker_local/features/table/designs/design_model.dart';
+import 'package:poker_local/features/table/designs/help/odds.dart';
 import 'package:poker_local/features/table/table_screen.dart';
 import 'package:poker_local/features/table/table_ui.dart';
 import 'package:poker_local/network/network.dart';
@@ -100,6 +102,7 @@ DesignActions _actions(WidgetTester tester) =>
     tester.state<State<DesignHost>>(find.byType(DesignHost)) as DesignActions;
 
 void main() {
+  BeginnerDesign.calculator = computeOdds;
   setUpAll(_loadFonts);
 
   final designs = [

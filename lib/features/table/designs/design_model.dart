@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/foundation.dart';
 import 'package:poker_engine/poker_engine.dart';
 
@@ -9,6 +11,7 @@ import '../bet_sizing.dart';
 import '../seat_layout.dart';
 import '../table_screen.dart';
 import '../table_ui.dart';
+import 'help/combos.dart';
 import 'seat_says.dart';
 
 /// Minuteurs de la table, rafraîchis plusieurs fois par seconde.
@@ -277,6 +280,17 @@ final class DesignModel {
     return ['Blindes $blinds', if (ms != null) formatClock(ms)].join(' · ');
   }
 
+  /// Ligne d'information : le nouveau niveau de blinds, sinon les blinds.
+  String headline(DesignClock clock) {
+    final level = levelUp;
+    return level == null
+        ? blindsText(clock)
+        : Textes.levelUp(level.index + 1, formatBlinds(level.blinds));
+  }
+
+  /// Nombre d'adversaires encore en jeu.
+  int get rivals => opponents.where((s) => s.hasCards && !isOut(s)).length;
+
   /// Résultat de la main, ou `null` tant qu'elle n'est pas finie.
   ({String title, String detail})? get result {
     final r = ui.currentResult;
@@ -294,13 +308,42 @@ final class DesignModel {
       );
     }
     final MapEntry(key: seat, value: amount) = won.entries.first;
-    final label = ui.shownHands[seat]?.label;
+    final label = _comboOf(seat);
     return (
       title: seat == ui.mySeat ? 'Pot gagné' : '${name(seat)} gagne',
       detail: label == null
           ? chips(amount)
           : '${chips(amount)} avec ${label.toLowerCase()}',
     );
+  }
+
+  /// Combinaison montrée par [seat], dans les mots des designs.
+  String? _comboOf(int seat) {
+    final cards = ui.seat(seat)?.cards;
+    return cards != null && table.board.length == 5
+        ? MyCombo.of(cards, table.board).name
+        : ui.shownHands[seat]?.label;
+  }
+
+  /// Cartes du siège dont le combo est à mettre en avant : moi si je vois
+  /// mes cartes, sinon le gagnant qui les a montrées à l'abattage.
+  ({int seat, MyCombo combo})? get featured {
+    final mine = ui.mySeat;
+    final won = ended ? ui.winnings.keys.firstOrNull : null;
+    if (mine != null && raised && (looking || won == null || won == mine)) {
+      return (seat: mine, combo: MyCombo.of(ui.myCards!, table.board));
+    }
+    final cards = won == null ? null : ui.seat(won)?.cards;
+    return cards != null && table.board.length == 5
+        ? (seat: won!, combo: MyCombo.of(cards, table.board))
+        : null;
+  }
+
+  /// Ce qu'il me reste à payer pour suivre.
+  int get toCall {
+    final s = me;
+    if (s == null || out || ended) return 0;
+    return min(max(0, table.currentBet - s.bet), s.stack);
   }
 
   /// Texte à la place des boutons quand il n'y a rien à faire.

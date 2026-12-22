@@ -459,8 +459,12 @@ class _TuckClipper extends CustomClipper<Rect> {
   final double tuck;
 
   @override
-  Rect getClip(Size size) =>
-      Rect.fromLTRB(-size.width, -size.height, 2 * size.width, size.height + tuck);
+  Rect getClip(Size size) => Rect.fromLTRB(
+    -size.width,
+    -size.height,
+    2 * size.width,
+    size.height + tuck,
+  );
 
   @override
   bool shouldReclip(_TuckClipper old) => old.tuck != tuck;

@@ -523,6 +523,9 @@ class _MeRow extends StatelessWidget {
   }
 }
 
+/// Aide pour voir mes cartes.
+const lookHint = 'Maintenir pour voir';
+
 /// Indication de ma ligne : combinaison montrée, choix en attente, dernière
 /// action ou aide pour voir mes cartes.
 String myNote(DesignModel model, DesignClock clock) {
@@ -544,7 +547,7 @@ String myNote(DesignModel model, DesignClock clock) {
   }
   final say = seat == null ? '' : model.sayOf(seat);
   if (say.isNotEmpty) return say;
-  return model.seen || model.ui.myCards == null ? '' : 'Maintenir pour voir';
+  return model.seen || model.ui.myCards == null ? '' : lookHint;
 }
 
 class _Actions extends StatelessWidget {
