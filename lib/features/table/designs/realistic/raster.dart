@@ -286,6 +286,54 @@ final class Raster {
   /// Copie tous les pixels d'une image de même taille.
   void copy(Raster src) => pixels.setAll(0, src.pixels);
 
+  /// Teinte toute l'image vers la nuance [hue] (0 à 360), en gardant les
+  /// ombres et les lumières.
+  void tint(double hue, double strength) {
+    // Couleur vive de cette nuance, de luminance moyenne.
+    double wheel(double shift) {
+      final k = (hue / 60 + shift) % 6;
+      return clip(min(k, 4 - k)).toDouble();
+    }
+
+    final r = 0.35 + 1.3 * wheel(2);
+    final g = 0.35 + 1.3 * wheel(0);
+    final b = 0.35 + 1.3 * wheel(4);
+    final a = (strength * 256).round();
+    final keep = 256 - a;
+    for (var i = 0; i < pixels.length; i++) {
+      final c = pixels[i];
+      final cr = c & 0xFF;
+      final cg = c >> 8 & 0xFF;
+      final cb = c >> 16 & 0xFF;
+      final light = (cr * 77 + cg * 151 + cb * 28) >> 8;
+      final nr = (cr * keep + min(255, light * r).toInt() * a) >> 8;
+      final ng = (cg * keep + min(255, light * g).toInt() * a) >> 8;
+      final nb = (cb * keep + min(255, light * b).toInt() * a) >> 8;
+      pixels[i] = 0xFF000000 | nb << 16 | ng << 8 | nr;
+    }
+  }
+
+  /// Fait onduler l'image : chaque ligne est décalée de [offset] pixels, et
+  /// ses bords sont prolongés.
+  void ripple(double Function(int y) offset) {
+    final row = Uint32List(width);
+    for (var y = 0; y < height; y++) {
+      final d = offset(y).round();
+      if (d == 0) continue;
+      final start = y * width;
+      row.setRange(0, width, pixels, start);
+      for (var x = 0; x < width; x++) {
+        final from = x - d;
+        pixels[start + x] =
+            row[from < 0
+                ? 0
+                : from >= width
+                ? width - 1
+                : from];
+      }
+    }
+  }
+
   /// Texte en capitales, police 5 × 7.
   void text(String s, num x, num y, int color) {
     var left = px(x);

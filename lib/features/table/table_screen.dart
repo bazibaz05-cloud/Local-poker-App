@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,8 +10,10 @@ import '../../app/format.dart';
 import '../../app/router.dart';
 import '../../app/session/client_view.dart';
 import '../../app/session/session_controller.dart';
+import '../../app/settings/local_store.dart';
 import '../../app/settings/settings_controller.dart';
 import '../../app/settings/table_design.dart';
+import '../../app/sound/saloon_audio.dart';
 import '../../app/sound/sound_service.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
@@ -18,6 +21,7 @@ import '../../network/network.dart';
 import '../connection/session_effects.dart';
 import 'action_bar.dart';
 import 'designs/design_view.dart';
+import 'designs/realistic/realistic_design.dart';
 import 'effects/table_animator.dart';
 import 'effects/table_plan.dart';
 import 'effects/table_sounds.dart';
@@ -61,6 +65,9 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
   return null;
 }
 
+/// Clé des statistiques du design réaliste.
+const _statsKey = 'saloon_stats';
+
 /// Écran de la table.
 class TableScreen extends ConsumerWidget {
   /// Crée l'écran.
@@ -97,6 +104,7 @@ class TableScreen extends ConsumerWidget {
       }
     }
 
+    final store = ref.read(localStoreProvider);
     final body = TableBody(
       ui: ui,
       design: design,
@@ -104,6 +112,14 @@ class TableScreen extends ConsumerWidget {
       haptics: haptics,
       reducedMotion: reduced,
       onSound: onSound,
+      saloon: SaloonServices(
+        audio: design == TableDesign.realiste
+            ? ref.watch(saloonAudioProvider)
+            : null,
+        loadStats: () => readJsonObject(store, _statsKey),
+        saveStats: (json) =>
+            unawaited(store.write(_statsKey, jsonEncode(json))),
+      ),
       alert: session.alert,
       commands: TableCommands(
         act: controller.act,
@@ -207,6 +223,7 @@ class TableBody extends StatelessWidget {
     this.haptics = true,
     this.reducedMotion = false,
     this.onSound,
+    this.saloon = const SaloonServices(),
     this.alert = NetworkAlert.none,
     this.design = TableDesign.classique,
     this.choices = const DesignChoices(),
@@ -227,6 +244,9 @@ class TableBody extends StatelessWidget {
 
   /// Son de la table à jouer (filtré selon D8 par l'appelant).
   final void Function(SoundCue cue)? onSound;
+
+  /// Sons et statistiques du design réaliste.
+  final SaloonServices saloon;
 
   /// Données affichées.
   final TableUi ui;
@@ -314,6 +334,7 @@ class TableBody extends StatelessWidget {
                         haptics: haptics && !ui.spectator,
                         reducedMotion: reduced,
                         onSound: onSound,
+                        saloon: saloon,
                       ),
                     ),
                 ],
@@ -325,12 +346,18 @@ class TableBody extends StatelessWidget {
                 ),
               if (over)
                 Positioned.fill(
-                  child: GameOverView(
-                    result: ui.gameOver!,
-                    myId: ui.myId,
-                    isHost: ui.isHost,
-                    onNewGame: ui.isHost ? c.newGame : null,
-                    onQuit: c.quit,
+                  child: _LateReveal(
+                    // Le temps de voir la créature emporter le dernier perdant.
+                    delay: design == TableDesign.realiste && !reduced
+                        ? const Duration(seconds: 9)
+                        : Duration.zero,
+                    child: GameOverView(
+                      result: ui.gameOver!,
+                      myId: ui.myId,
+                      isHost: ui.isHost,
+                      onNewGame: ui.isHost ? c.newGame : null,
+                      onQuit: c.quit,
+                    ),
                   ),
                 ),
             ],
@@ -701,4 +728,48 @@ class _PauseVeil extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Montre son contenu après un délai, ou dès qu'on touche l'écran.
+class _LateReveal extends StatefulWidget {
+  const _LateReveal({required this.delay, required this.child});
+
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_LateReveal> createState() => _LateRevealState();
+}
+
+class _LateRevealState extends State<_LateReveal> {
+  late bool _shown = widget.delay == Duration.zero;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_shown) _timer = Timer(widget.delay, _reveal);
+  }
+
+  void _reveal() {
+    if (mounted) setState(() => _shown = true);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _shown
+      ? widget.child
+      : Semantics(
+          button: true,
+          label: Textes.gameOver,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _reveal,
+          ),
+        );
 }

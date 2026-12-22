@@ -221,6 +221,8 @@ abstract final class Textes {
 
   /// Bouton du choix du design.
   static const chooseDesign = 'Changer de design';
+  static const gestures = 'Gestes et objets';
+  static const close = 'Fermer';
 
   /// Explication du choix du design.
   static const designHint =

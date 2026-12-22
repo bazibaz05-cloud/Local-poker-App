@@ -89,7 +89,6 @@ final class Chair {
     required this.cards,
     required this.stack,
     required this.bet,
-    required this.plate,
   });
 
   /// Milieu du buste.
@@ -115,9 +114,6 @@ final class Chair {
 
   /// Sa mise.
   final Spot bet;
-
-  /// Décalage de son étiquette, pour ne pas toucher ses voisines.
-  final int plate;
 }
 
 /// Placement de toute la scène pour une taille et un nombre d'adversaires.
@@ -151,7 +147,6 @@ final class RoomPlan {
         bet: portrait
             ? (x: px(cx - 22), y: by + 53)
             : (x: px(cx - 66), y: h - 40),
-        plate: 0,
       ),
       for (final (i, f) in fractions.indexed)
         _chair(
@@ -169,7 +164,6 @@ final class RoomPlan {
           cx: cx,
           by: by,
           many: many,
-          plate: portrait && many ? (i.isOdd ? 11 : 0) : 0,
         ),
     ];
     final window = portrait
@@ -274,7 +268,6 @@ final class RoomPlan {
     required double cx,
     required int by,
     required bool many,
-    required int plate,
   }) {
     final center = (x - cx).abs() < 24;
     // Au milieu de la table, la mise resterait cachée par le pot.
@@ -302,7 +295,6 @@ final class RoomPlan {
           : portrait
           ? (x: betX, y: by - (many && !center ? 22 : 16))
           : (x: x + px((cx - x) * 0.25) + (center ? side * 62 : 0), y: by + 12),
-      plate: plate,
     );
   }
 

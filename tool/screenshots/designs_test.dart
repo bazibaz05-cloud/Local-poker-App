@@ -5,6 +5,7 @@
 // Les images vont dans `build/screenshots/designs/` (ou dans le dossier donné
 // par SCREENSHOT_DIR). DESIGN=console limite les captures à un design. Comme
 // `screenshots_test.dart`, ce n'est pas un test.
+import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -18,6 +19,10 @@ import 'package:poker_local/features/table/designs/beginner_design.dart';
 import 'package:poker_local/features/table/designs/design_host.dart';
 import 'package:poker_local/features/table/designs/design_model.dart';
 import 'package:poker_local/features/table/designs/help/odds.dart';
+import 'package:poker_local/features/table/designs/realistic/pixel_props.dart';
+import 'package:poker_local/features/table/designs/realistic/room_acts.dart';
+import 'package:poker_local/features/table/designs/realistic/room_scene.dart';
+import 'package:poker_local/features/table/designs/realistic/scene_state.dart';
 import 'package:poker_local/features/table/table_screen.dart';
 import 'package:poker_local/features/table/table_ui.dart';
 import 'package:poker_local/network/network.dart';
@@ -89,12 +94,17 @@ Future<void> _show(
       ),
     ),
   );
-  // Le design réaliste prépare ses images hors du temps simulé.
-  for (var i = 0; i < 4; i++) {
+  await _settle(tester);
+}
+
+/// Laisse finir les mouvements. Le design réaliste prépare ses images hors
+/// du temps simulé.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 5; i++) {
     await tester.runAsync(
-      () => Future<void>.delayed(const Duration(milliseconds: 20)),
+      () => Future<void>.delayed(const Duration(milliseconds: 15)),
     );
-    await tester.pump(const Duration(milliseconds: 250));
+    await tester.pump(const Duration(milliseconds: 100));
   }
 }
 
@@ -128,20 +138,19 @@ void main() {
       await _shot(tester, '${d.name}_1_tour');
       _actions(tester).look(looking: true);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 400));
+      await _settle(tester);
       await _shot(tester, '${d.name}_2_cartes');
       _actions(tester)
         ..look(looking: false)
         ..setSizing(sizing: true);
-      await tester.pump(const Duration(milliseconds: 400));
+      await tester.pump();
+      await _settle(tester);
       await _shot(tester, '${d.name}_3_mise');
       await _show(tester, d, flop, landscape: true);
       await _shot(tester, '${d.name}_4_paysage');
       _actions(tester).look(looking: true);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 400));
+      await _settle(tester);
       await _shot(tester, '${d.name}_5_paysage_cartes');
       playOut(h);
       final loser = testNames
@@ -157,8 +166,7 @@ void main() {
       await _show(tester, d, uiOf(full, 'Alice'), size: const Size(360, 640));
       _actions(tester).look(looking: true);
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 100));
-      await tester.pump(const Duration(milliseconds: 400));
+      await _settle(tester);
       await _shot(tester, '${d.name}_8_petit_ecran');
       await tester.pumpWidget(const SizedBox());
     });
@@ -179,6 +187,103 @@ void main() {
       await tester.pumpWidget(const SizedBox());
     });
   }
+
+  // Scènes rares du réaliste, dessinées directement.
+  testWidgets('scenes', (tester) async {
+    if (_only != null) return;
+    final props = Props(
+      back: backColors.first,
+      fourColors: false,
+      denominations: const [500, 100, 25, 10, 5],
+    );
+    SceneState state(int n) {
+      final s = SceneState(n)
+        ..pot = 240
+        ..startingStack = 2000
+        ..history = const [2000, 1900, 2300, 2100, 2650]
+        ..burn = 2.4
+        ..dealer = 2;
+      for (var i = 0; i < n; i++) {
+        s.poses[i]
+          ..look = i == 0 ? 0 : i - 1
+          ..name = 'Joueur$i'
+          ..stack = 900 + i * 350
+          ..hole = 2;
+      }
+      return s;
+    }
+
+    Future<void> save(RoomScene scene, String name) =>
+        tester.runAsync(() async {
+          final f = scene.frame;
+          final done = Completer<ui.Image>();
+          ui.decodeImageFromPixels(
+            f.pixels.buffer.asUint8List(),
+            f.width,
+            f.height,
+            ui.PixelFormat.rgba8888,
+            done.complete,
+          );
+          final image = await done.future;
+          final data = await image.toByteData(format: ui.ImageByteFormat.png);
+          File('$_out/$name.png')
+            ..createSync(recursive: true)
+            ..writeAsBytesSync(data!.buffer.asUint8List());
+        });
+
+    final clock = DateTime(2026, 1, 1, 10, 10);
+    for (final portrait in [true, false]) {
+      final plan = portrait ? RoomPlan(217, 372, 4) : RoomPlan(420, 216, 4);
+      final scene = RoomScene(plan, (
+        felt: 0,
+        back: 0,
+        mood: portrait ? Mood.winter : Mood.day,
+        calm: false,
+      ), props);
+      final side = portrait ? 'p' : 'l';
+      for (final c in Creature.values) {
+        for (final t in [0.12, 0.2, 0.5, 0.64, 0.74]) {
+          final s = state(5)
+            ..abduction = (seat: 1 + c.index % 4, creature: c, t: t);
+          scene.compose(s, RoomActs(), 20 + t * 7.4, clock: clock);
+          await save(scene, 'scene_${side}_${c.name}_${(t * 100).round()}');
+        }
+      }
+      final mine = state(5)
+        ..seated = false
+        ..abduction = (seat: 0, creature: Creature.kraken, t: 0.75);
+      scene.compose(mine, RoomActs(), 25, clock: clock);
+      await save(scene, 'scene_${side}_moi');
+      for (final b in Buzz.values) {
+        final acts = RoomActs()
+          ..buzz = b
+          ..buzzAt = 20
+          ..cat = 20
+          ..window = 20
+          ..radio = 1
+          ..cuckoo = 20
+          ..broken[2] = 20.6;
+        final s = state(
+          5,
+        )..banner = (text: 'VOUS GAGNEZ 240 !', from: 20, length: 3, hot: true);
+        scene.compose(s, acts, 21, clock: clock);
+        await save(scene, 'scene_${side}_buzz_${b.name}');
+      }
+      for (final k in Gesture.values) {
+        final acts = RoomActs()
+          ..gesture = k
+          ..gestureAt = 20
+          ..reply = (seat: 2, at: 20.4);
+        scene.compose(state(5), acts, 20.9, clock: clock);
+        await save(scene, 'scene_${side}_geste_${k.name}');
+      }
+      final busy = RoomActs()..sip = 20;
+      scene.compose(state(5), busy, 21, clock: clock);
+      await save(scene, 'scene_${side}_whisky');
+      scene.compose(state(5), RoomActs()..puff = 20, 21, clock: clock);
+      await save(scene, 'scene_${side}_cigare');
+    }
+  });
 
   testWidgets('choix du design', (tester) async {
     if (_only != null) return;

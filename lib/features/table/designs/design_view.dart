@@ -14,6 +14,7 @@ import 'design_host.dart';
 import 'design_model.dart';
 import 'light_design.dart';
 import 'minimal_design.dart';
+import 'realistic/realistic_design.dart';
 
 /// Couleur derrière le design (barre d'état, bords de l'écran).
 Color designBackground(TableDesign design, DesignChoices choices) =>
@@ -23,7 +24,7 @@ Color designBackground(TableDesign design, DesignChoices choices) =>
       TableDesign.console => ConsolePalette.of(choices).ground,
       TableDesign.debutant => BeginnerTheme.of(choices).table,
       TableDesign.debutantLight => LightTheme.of(choices).table,
-      TableDesign.realiste => const Color(0xFF17131C),
+      TableDesign.realiste => SaloonColors.background,
     };
 
 /// Table dessinée par l'un des nouveaux designs.
@@ -37,6 +38,7 @@ class DesignView extends StatelessWidget {
     this.haptics = false,
     this.reducedMotion = false,
     this.onSound,
+    this.saloon = const SaloonServices(),
     super.key,
   });
 
@@ -61,6 +63,9 @@ class DesignView extends StatelessWidget {
   /// Son à jouer.
   final void Function(SoundCue cue)? onSound;
 
+  /// Sons et statistiques du design réaliste.
+  final SaloonServices saloon;
+
   @override
   Widget build(BuildContext context) => DesignHost(
     ui: ui,
@@ -68,14 +73,25 @@ class DesignView extends StatelessWidget {
     choices: choices,
     haptics: haptics,
     reducedMotion: reducedMotion,
-    onSound: onSound,
+    onSound: onSound == null ? null : _sound,
     builder: (context, model) => _build(model),
   );
+
+  void _sound(SoundCue cue) {
+    // Le réaliste a sa caisse enregistreuse pour mes gains.
+    if (design == TableDesign.realiste &&
+        cue.sfx == Sfx.potWin &&
+        cue.seat == ui.mySeat) {
+      return;
+    }
+    onSound?.call(cue);
+  }
 
   Widget _build(DesignModel model) => switch (design) {
     TableDesign.console => ConsoleDesign(model: model),
     TableDesign.debutant => BeginnerDesign(model: model),
     TableDesign.debutantLight => LightDesign(model: model),
+    TableDesign.realiste => RealisticDesign(model: model, services: saloon),
     _ => MinimalDesign(model: model),
   };
 }
