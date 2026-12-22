@@ -19,15 +19,40 @@ const _suits = {
     '...#...',
   ],
   Suit.clubs: [
-    '..###..', '..###..', '#######', '#######', '##.#.##', '...#...', //
+    '..###..', '..###..', '##.#.##', '#######', '##.#.##', '...#...', //
     '..###..',
   ],
 };
 
-/// Enseigne en 7 × 7.
-List<List<bool>> _suitMask(Suit s) => [
-  for (final row in _suits[s]!) [for (final c in row.split('')) c == '#'],
+/// Trèfle en 14 × 14 : agrandi tout seul, le petit perd ses trois lobes et se
+/// confond avec un pique.
+const _bigClub = [
+  '.....####.....',
+  '....######....',
+  '....######....',
+  '....######....',
+  '.....####.....',
+  '..###.##.###..',
+  '.############.',
+  '##############',
+  '##############',
+  '.####.##.####.',
+  '..##..##..##..',
+  '......##......',
+  '.....####.....',
+  '....######....',
 ];
+
+List<List<bool>> _maskOf(List<String> rows) => [
+  for (final row in rows) [for (final c in row.split('')) c == '#'],
+];
+
+/// Enseigne en 7 × 7.
+List<List<bool>> _suitMask(Suit s) => _maskOf(_suits[s]!);
+
+/// Enseigne en 14 × 14.
+List<List<bool>> _bigSuitMask(Suit s) =>
+    s == Suit.clubs ? _maskOf(_bigClub) : doubled(_suitMask(s));
 
 /// Cartes et jetons, dessinés une fois puis recopiés.
 final class Props {
@@ -69,12 +94,13 @@ final class Props {
       ..rect(w - 1, 2, 1, h - 3, 0xE4D3AE);
     final rank = textMask(rankLabel(card.rank));
     final suit = _suitMask(card.suit);
+    final bigSuit = _bigSuitMask(card.suit);
     if (w > 30) {
       g
         ..mask(doubled(rank), 3, 3, ink)
         ..mask(suit, 4, 19, ink)
         ..mask(
-          [for (final row in doubled(doubled(suit))) row.sublist(1)],
+          [for (final row in doubled(bigSuit)) row.sublist(1)],
           w - 28,
           h - 30,
           ink,
@@ -82,7 +108,7 @@ final class Props {
     } else {
       g
         ..mask(rank, 3, 3, ink)
-        ..mask(doubled(suit), w - 16, h - 17, ink);
+        ..mask(bigSuit, w - 16, h - 17, ink);
     }
   });
 
