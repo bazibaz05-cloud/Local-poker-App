@@ -348,7 +348,8 @@ class LookArea extends StatelessWidget {
       label: model.raised
           ? 'Vos cartes : ${cards.map((c) => c.labelFr).join(', ')}'
           : 'Vos cartes, cachées',
-      hint: 'Maintenir pour voir',
+      // Un lecteur d'écran ne sait pas maintenir : il active, puis désactive.
+      hint: model.looking ? 'Activer pour cacher' : 'Activer pour voir',
       onTap: () => model.actions.look(looking: !model.looking),
       excludeSemantics: true,
       child: Listener(

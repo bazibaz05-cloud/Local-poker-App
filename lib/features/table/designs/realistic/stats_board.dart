@@ -74,7 +74,11 @@ class _StatsBoardState extends State<_StatsBoard> {
       button: true,
       selected: on,
       child: InkWell(
-        onTap: () => setState(() => _all = all),
+        onTap: () => setState(() {
+          _all = all;
+          // Changer de face annule la demande d'effacement.
+          _sure = false;
+        }),
         child: Container(
           constraints: const BoxConstraints(minHeight: 44),
           alignment: Alignment.center,
@@ -136,7 +140,12 @@ class _StatsBoardState extends State<_StatsBoard> {
     return [
       if (c.history.length > 1) ...[
         const _Title('Vos jetons, main après main'),
-        ChalkCurve(values: c.history, base: c.history.first, unit: 'Main'),
+        ChalkCurve(
+          key: const ValueKey('partie'),
+          values: c.history,
+          base: c.history.first,
+          unit: 'Main',
+        ),
       ],
       const _Title('Classement'),
       for (final p in players)
@@ -193,7 +202,12 @@ class _StatsBoardState extends State<_StatsBoard> {
     return [
       if (s.balance.length > 1) ...[
         const _Title('Bilan de jetons, partie après partie'),
-        ChalkCurve(values: s.balance, base: 0, unit: 'Partie'),
+        ChalkCurve(
+          key: const ValueKey('bilan'),
+          values: s.balance,
+          base: 0,
+          unit: 'Partie',
+        ),
       ],
       const _Title('En tout'),
       _Tiles([

@@ -54,6 +54,24 @@ void main() {
     await loadAppFonts();
   });
 
+  testWidgets('Débutant : couché, les chances du tour précédent s’effacent', (
+    tester,
+  ) async {
+    final h = playingTable(4);
+    playOut(
+      h,
+      stop: () => h.toAct == 'Alice' && h.host.game!.hand!.board.length == 3,
+    );
+    await _show(tester, TableDesign.debutant, uiOf(h, 'Alice'));
+    expect(find.textContaining('%'), findsWidgets);
+    h.act('Alice', const PlayerAction.fold());
+    playOut(h, stop: () => h.host.game!.hand!.board.length == 4);
+    await _show(tester, TableDesign.debutant, uiOf(h, 'Alice'));
+    expect(find.text('Vous êtes couché'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
+    await _close(tester);
+  });
+
   for (final design in _designs) {
     group(design.label, () {
       testWidgets('tient à 2, 5 et 8 joueurs, dans les deux sens', (

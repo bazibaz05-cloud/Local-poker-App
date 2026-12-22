@@ -111,13 +111,17 @@ class _BeginnerDesignState extends State<BeginnerDesign> {
     final m = widget.model;
     final hole = m.ui.myCards;
     final opponents = m.rivals;
-    if (hole == null || m.out || m.ended || opponents == 0) return;
     final board = m.table.board;
-    final key = '${[...hole, ...board].join()} $opponents';
+    final key = '${[...?hole, ...board].join()} $opponents';
     if (key == _key) return;
-    // Nouvelles cartes : les anciennes chances ne veulent plus rien dire. Un
-    // adversaire en moins les change à peine, on les garde en attendant.
-    if (_key?.split(' ').first != key.split(' ').first) _odds = null;
+    // Nouvelles cartes : les anciennes chances ne veulent plus rien dire,
+    // même si je suis couché. Un adversaire en moins les change à peine, on
+    // les garde en attendant.
+    if (_key?.split(' ').first != key.split(' ').first) {
+      _odds = null;
+      _key = null;
+    }
+    if (hole == null || m.out || m.ended || opponents == 0) return;
     _key = key;
     final result = BeginnerDesign.calculator((
       hole: hole,

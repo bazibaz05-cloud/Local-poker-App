@@ -89,7 +89,6 @@ final class SceneDirector {
   void update(DesignModel next, double now) {
     final before = _model.table;
     final after = next.table;
-    final previous = _model;
     _model = next;
     _now = now;
     if (after.stateVersion == before.stateVersion) {
@@ -115,7 +114,7 @@ final class SceneDirector {
         _leaving.clear();
       }
     }
-    _schedule(events, previous);
+    _schedule(events);
     if (!busy) _sync();
   }
 
@@ -293,7 +292,7 @@ final class SceneDirector {
 
   static int _int(Object? v) => v is int ? v : 0;
 
-  void _schedule(List<TableEvent> events, DesignModel before) {
+  void _schedule(List<TableEvent> events) {
     final s = state;
     final calm = _model.reducedMotion;
     var t = 0.0;
@@ -403,8 +402,9 @@ final class SceneDirector {
             done: () => s.poses[p].stack += amount,
           );
         case TableEventType.collect:
+          // Tout le monde a checké : rien à ramasser, rien à attendre.
+          if (e.data['amount'] == 0) continue;
           t += 0.1;
-          var longest = 0.0;
           for (var i = 0; i < order.length; i++) {
             // La mise réelle est lue au départ : elle dépend des actes
             // précédents.
@@ -427,9 +427,8 @@ final class SceneDirector {
                 },
               ),
             );
-            longest = 0.75;
           }
-          t += longest;
+          t += 0.75;
         case TableEventType.reveal || TableEventType.show:
           final hands = e.data['hands'];
           final shown = e.type == TableEventType.show

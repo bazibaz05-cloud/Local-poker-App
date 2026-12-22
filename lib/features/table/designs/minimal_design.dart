@@ -282,7 +282,7 @@ class _Row extends StatelessWidget {
                           padding: EdgeInsets.only(left: 0.25 * em),
                           child: FlatCard(
                             card: c,
-                            width: min(1.9, model.raised ? 1.4 : 1.9) * em,
+                            width: (model.raised ? 1.4 : 1.9) * em,
                             radius: 4,
                             fourColors: model.fourColors,
                             edge: theme.cardEdge,

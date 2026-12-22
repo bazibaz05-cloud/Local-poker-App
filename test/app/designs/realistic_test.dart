@@ -1,5 +1,5 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
 import 'package:poker_local/app/settings/table_design.dart';
 import 'package:poker_local/features/table/designs/design_model.dart';
@@ -8,6 +8,7 @@ import 'package:poker_local/features/table/designs/realistic/pixel_props.dart';
 import 'package:poker_local/features/table/designs/realistic/room_sound.dart';
 import 'package:poker_local/features/table/designs/realistic/saloon_stats.dart';
 import 'package:poker_local/features/table/designs/realistic/scene_state.dart';
+import 'package:poker_local/features/table/designs/realistic/stats_board.dart';
 import 'package:poker_local/features/table/designs/seat_says.dart';
 import 'package:poker_local/features/table/table_screen.dart';
 import 'package:poker_local/features/table/table_ui.dart';
@@ -15,6 +16,7 @@ import 'package:poker_local/network/network.dart';
 
 import '../../network/host_harness.dart';
 import '../ui_fixtures.dart';
+import 'fonts.dart';
 
 class _NoActions implements DesignActions {
   const _NoActions();
@@ -195,6 +197,8 @@ void main() {
   });
 
   group('Statistiques', () {
+    setUpAll(loadAppFonts);
+
     test('suivent une partie entière', () {
       final h = playingTable(4, config: TableConfig(startingStack: 600));
       playGame(h);
@@ -223,6 +227,62 @@ void main() {
       expect(all[Tally.showdownsWon], lessThanOrEqualTo(all[Tally.showdowns]));
       final read = SaloonStats(stats.toJson());
       expect(read.toJson(), stats.toJson());
+    });
+
+    testWidgets('changer de face annule l’effacement et le point choisi', (
+      tester,
+    ) async {
+      tester.view
+        ..physicalSize = const Size(600, 2400)
+        ..devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final h = playingTable(4, config: TableConfig(startingStack: 600));
+      playGame(h);
+      final story = _story(h, 'Alice');
+      // Deux parties, pour que les deux courbes existent.
+      final stats = SaloonStats();
+      for (var i = 1; i < story.length; i++) {
+        stats.update(story[i - 1], story[i]);
+      }
+      expect(stats.current.history.length, greaterThan(1));
+      var cleared = false;
+      await tester.pumpWidget(
+        testApp(
+          Builder(
+            builder: (context) => TextButton(
+              onPressed: () => showStatsBoard(
+                context,
+                stats: stats,
+                model: _model(story.last),
+                onClear: () => cleared = true,
+              ),
+              child: const Text('ouvrir'),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.text('ouvrir'));
+      await tester.pumpAndSettle();
+      await tester.tapAt(
+        tester.getRect(find.byType(ChalkCurve)).topLeft + const Offset(4, 60),
+      );
+      await tester.pump();
+      expect(find.textContaining('Départ :'), findsOneWidget);
+
+      await tester.tap(find.text('Toutes mes parties'));
+      await tester.pump();
+      expect(find.byType(ChalkCurve), findsOneWidget);
+      expect(find.textContaining('Départ :'), findsNothing);
+
+      await tester.tap(find.text('Effacer mes chiffres'));
+      await tester.pump();
+      expect(find.text('Appuyez encore pour tout effacer'), findsOneWidget);
+      await tester.tap(find.text('Partie en cours'));
+      await tester.pump();
+      await tester.tap(find.text('Toutes mes parties'));
+      await tester.pump();
+      await tester.tap(find.text('Effacer mes chiffres'));
+      expect(cleared, isFalse);
     });
 
     test('un enregistrement abîmé ne casse rien', () {
