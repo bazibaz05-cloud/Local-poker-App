@@ -132,6 +132,15 @@ void main() {
           .firstWhere((n) => uiOf(h, n).canShowCards);
       await _show(tester, d, uiOf(h, loser));
       await _shot(tester, '${d.name}_6_abattage');
+      if (d == TableDesign.realiste) {
+        final scene = tester.getRect(find.byType(DesignHost));
+        await tester.tapAt(scene.topLeft + const Offset(52, 92));
+        await tester.pump();
+        await _settle(tester);
+        await _shot(tester, '${d.name}_6_tableau_noir');
+        Navigator.of(tester.element(find.byType(DesignHost))).pop();
+        await _settle(tester);
+      }
 
       final full = playingTable(8, seed: 2);
       playOut(full, stop: () => full.host.game!.hand!.board.length == 4);

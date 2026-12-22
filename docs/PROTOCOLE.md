@@ -206,9 +206,9 @@ refusé.
 | Type | Sens | Contenu (`payload`) |
 |---|---|---|
 | `HELLO` | H → C, clair | `minV`, `maxV`, `tableId`, `hostPubKey` |
-| `JOIN` | C → H | `pseudo` (1 à 12 caractères), `appVersion` |
-| `RECONNECT` | C → H | `playerToken`, `lastStateVersion` |
-| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime` |
+| `JOIN` | C → H | `pseudo` (1 à 12 caractères), `appVersion`, `signals` |
+| `RECONNECT` | C → H | `playerToken`, `lastStateVersion`, `signals` |
+| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals` |
 | `LOBBY_STATE` | H → tous | `phase`, `players[]`, `maxPlayers`, `config`, `canStart`, `hostPlays` |
 | `START_GAME` | H → tous | `gameNumber`, `config`, `seats[]` |
 | `DEAL_PRIVATE` | H → 1 joueur | `handNumber`, `cards` (2 cartes) |
@@ -219,6 +219,9 @@ refusé.
 | `HAND_RESULT` | H → tous | `handNumber`, `showdown`, `pots[]`, `stacks`, `eliminated[]`, `nextHandAt` |
 | `GAME_OVER` | H → tous | `gameNumber`, `standings[]` |
 | `SIT_BACK` **(ajout)** | C → H | vide : « Je suis de retour » après une absence |
+| `LOOK` **(ajout)** | C → H | `looking` : je lève ou je repose mes cartes (§5.11) |
+| `LOOKING` **(ajout)** | H → tous | `handNumber`, `seats[]` : joueurs qui regardent leurs cartes (§5.11) |
+| `SHOW_HAND` **(ajout)** | C → H | `handNumber` : je montre mes cartes après la main (§5.11) |
 | `LEAVE` | C → H | vide : départ volontaire |
 | `PING` | C → H | `t0` (heure locale du client) |
 | `PONG` | H → C | `t0`, `hostTime` |
@@ -244,12 +247,15 @@ refusé.
 
 ```json
 { "playerId":"p1", "playerToken":"<base64url, 16 octets>", "reconnected":false,
-  "config":{ … }, "hostTime":123456 }
+  "config":{ … }, "hostTime":123456, "signals":true }
 ```
 
 - `playerId` : `p1`, `p2`, … dans l'ordre d'arrivée, jamais réutilisé dans une table.
 - `playerToken` : 128 bits tirés d'une source sûre. C'est un **secret** : il permet de
   reprendre la place. Le client l'enregistre avec l'IP, le port, `tableId` et `hostPubKey`.
+- `signals` : cet hôte comprend `LOOK` et `SHOW_HAND`. Dans `JOIN` et `RECONNECT`, le même champ
+  dit que le client comprend `LOOKING`. Il vaut faux s'il est absent (versions 1.0 et 1.1) : ces
+  messages ne sont alors pas envoyés, et les deux versions jouent ensemble.
 - `config` : configuration de la table :
 
 ```json
@@ -318,8 +324,10 @@ Un `amount` qui n'est pas un entier positif (chaîne, décimal, négatif) est si
              "label":"Deux paires, As et Sept"}, … ] }
 ```
 
-Seules les mains encore en lice à l'abattage sont montrées. Une main couchée n'est jamais
-révélée.
+À l'abattage, l'hôte ne montre que les mains **gagnantes** d'au moins un pot, et celles déjà
+rendues publiques par un tapis (§7.3). Un perdant encore en lice garde ses cartes cachées, sauf
+s'il choisit de les montrer (`SHOW_HAND`, §5.11) : le message est alors renvoyé, complété. Une
+main couchée n'est jamais révélée.
 
 ### 5.8 `HAND_RESULT`
 
@@ -351,6 +359,18 @@ absent si la partie est terminée.
 - `message` : texte français à montrer à l'utilisateur.
 - `fatal` : l'hôte ferme la connexion juste après.
 - `requestId` : présent pour les erreurs liées à une action.
+
+### 5.11 `LOOK`, `LOOKING` et `SHOW_HAND` **(ajout)**
+
+Ils servent aux designs de la table, et ne changent rien au jeu.
+
+- `LOOK { "looking":true }` : le joueur maintient ses cartes levées. L'hôte ne le retient que
+  pour un joueur qui a encore des cartes, puis diffuse `LOOKING` avec tous les sièges concernés.
+  Une main couchée, une déconnexion ou une nouvelle main efface le regard.
+- `SHOW_HAND { "handNumber":7 }` : après la main, un joueur non couché montre ses cartes. L'hôte
+  renvoie `SHOWDOWN` complété, puis un `TABLE_STATE` avec l'événement `SHOW`. Une demande
+  arrivée trop tard, ou sans objet, est ignorée sans erreur. L'écran du joueur laisse 5 secondes
+  pour choisir.
 
 ## 6. Instantané `TABLE_STATE` et événements
 
@@ -402,6 +422,7 @@ connaît pas.
 | `RETURN` | `seat`, `amount` | mise non suivie rendue |
 | `COLLECT` | `street`, `amount`, `pots` | mises ramassées au centre |
 | `REVEAL` | `hands[{seat, cards}]` | cartes retournées avant la fin (tapis) |
+| `SHOW` **(ajout)** | `seat`, `cards` | cartes montrées par choix, après la main |
 | `BOARD` | `street`, `cards`, `board` | nouvelles cartes communes |
 | `SHOWDOWN` | `results[{seat, category, label}]` | abattage |
 | `AWARD` | `pot`, `amount`, `shares[{seat, amount}]`, `label` | pot attribué |
@@ -437,7 +458,7 @@ déconnecté).
 6. Fin d'un tour : `TABLE_STATE` (`COLLECT`), pause de 800 ms, puis `TABLE_STATE` (`BOARD`).
 7. Fin de la main : `SHOWDOWN` s'il y a abattage, puis `HAND_RESULT`, puis `TABLE_STATE`
    (`AWARD`, `HAND_END`, `ELIMINATED`…).
-8. Pause de 4 s (plus 1 s par pot annexe), puis main suivante ; ou `GAME_OVER` (§7.4).
+8. Pause (§9.6), puis main suivante ; ou `GAME_OVER` (§7.4).
 
 ### 7.3 Tapis avant la rivière **(précision)**
 
@@ -530,7 +551,7 @@ L'hôte vérifie un `PLAYER_ACTION` dans cet ordre :
 | Avant la première main | 2 s |
 | Entre deux tours | 800 ms |
 | Entre deux étapes d'un tapis | 1,5 s |
-| Entre deux mains | 4 s + 1 s par pot annexe |
+| Entre deux mains | 4 s + 1 s par pot annexe, + 2 s si un joueur peut montrer ses cartes, + 2 s s'il y a un éliminé |
 | Action d'un absent | 1 s |
 
 ## 10. Connexion : heartbeat, reconnexion, départ, exclusion
@@ -630,6 +651,8 @@ extrémités, sans caractère de contrôle ; l'unicité ignore la casse (`Alice`
 | Contenu de `JOIN_ACK` | `tableConfig` et `chipSet` séparés | un seul objet `config` (les jetons sont dedans) |
 | Début de main | `TABLE_STATE (BLINDS)` → `DEAL_PRIVATE` → `TABLE_STATE (DEAL)` | identique, `HAND_START` et `LEVEL_UP` éventuel dans le premier instantané ; puis `ACTION_REQUEST` |
 | Tapis avant la rivière | non précisé | cartes rendues publiques (`REVEAL`, `seat.cards`) avant `SHOWDOWN` (§7.3) |
+| Abattage | toutes les mains en lice (D5) | seulement les gagnantes ; les autres au choix du joueur (`SHOW_HAND`, §5.11) |
+| Regards | non prévu | `LOOK` et `LOOKING`, seulement entre versions qui les comprennent (`signals`) |
 | Fin de partie | `GAME_OVER` | `HAND_RESULT` → `TABLE_STATE` → `GAME_OVER` → `LOBBY_STATE (over)` ; une nouvelle partie peut être lancée |
 | Action tardive | `TEMPS_ECOULE` | aussi pour une action qui vise la dernière demande expirée du joueur (au lieu de `ACTION_PERIMEE`) |
 | Banque de temps | automatique | pas pour un joueur déconnecté ou absent |

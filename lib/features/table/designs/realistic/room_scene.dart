@@ -170,6 +170,9 @@ final class RoomScene {
     for (final i in _order) {
       if (!off(i)) _plates(g, s, i, taken);
     }
+    for (final (n, i) in _order.where((i) => !off(i)).indexed) {
+      _blindMark(g, s, i, taken, taken[n]);
+    }
     if (s.pot > 0) drawPlate(g, 'POT', '${s.pot}', plan.cx, plan.potY + 1);
     for (final i in _order) {
       if (s.poses[i].peek <= 0.4 || off(i)) continue;
@@ -329,8 +332,32 @@ final class RoomScene {
     ].firstWhere(free, orElse: () => wanted);
     taken.add((x: left, y: y, w: w, h: 11));
     drawPlate(g, name, amount, c.x, y, active: s.turn == i);
-    if (pose.show != null || i != s.small && i != s.big) return;
-    drawBlindMark(g, c.side > 0 ? left : left + w - 17, y - 8, big: i == s.big);
+  }
+
+  /// Repère de blinde d'un adversaire, au bord de son étiquette ([taken] suit
+  /// l'ordre de [_order]) et à côté de celles des autres.
+  void _blindMark(Raster g, SceneState s, int i, List<Box> taken, Box plate) {
+    if (s.poses[i].show != null || i != s.small && i != s.big) return;
+    const w = 17;
+    final near = plan.chairs[i].side > 0 ? plate.x : plate.x + plate.w - w;
+    final far = plan.chairs[i].side > 0 ? plate.x + plate.w - w : plate.x;
+    final spots = [
+      (near, plate.y - 11),
+      (far, plate.y - 11),
+      (near, plate.y + 11),
+      (far, plate.y + 11),
+    ];
+    final (x, y) = spots.firstWhere(
+      (p) => !taken.any(
+        (b) =>
+            p.$1 < b.x + b.w &&
+            b.x < p.$1 + w &&
+            p.$2 < b.y + b.h &&
+            b.y < p.$2 + 11,
+      ),
+      orElse: () => spots.first,
+    );
+    drawBlindMark(g, x, y, big: i == s.big);
   }
 
   void _mine(

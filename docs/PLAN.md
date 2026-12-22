@@ -550,6 +550,9 @@ périmé : elle est ignorée.
 
 ### 9.3 Table (portrait)
 
+Cette section décrit le design « Classique ». Les cinq autres designs, au choix de chaque joueur,
+viennent des maquettes et sont décrits dans le README (« Designs de la table »).
+
 - **Ovale** : les sièges sont répartis sur une ellipse plus haute que large, et je suis
   toujours en bas, au centre. Les positions sont précalculées pour 2 à 8 joueurs, par un calcul
   pur et testé.
@@ -699,12 +702,12 @@ dans une liste.
   `CHANGE_NETWORK_STATE`, `CAMERA`.
 - `ACCESS_FINE_LOCATION` avec `maxSdkVersion=32`, et `NEARBY_WIFI_DEVICES` avec
   `neverForLocation`.
-- Orientation portrait.
+- Orientation portrait ; la table tourne en paysage avec les nouveaux designs.
 
 ### iOS : configuration
 
 - `Info.plist` : `NSLocalNetworkUsageDescription`, `NSCameraUsageDescription`, orientation
-  portrait.
+  portrait, et paysage à la table avec les nouveaux designs.
 - `Runner.entitlements` : `com.apple.developer.networking.HotspotConfiguration`.
 
 ---
@@ -824,7 +827,7 @@ que vous voulez changer.
 | D2 | Dépendances supplémentaires | `shared_preferences`, `flutter_localizations` (SDK), et les outils de dev standard (§11). Rien d'autre. |
 | D3 | Format du QR et repli manuel | Champ `sec` ajouté ; `ssid`, `pwd` et `sec` peuvent valoir `null` ; messages `HELLO`, `GAME_OVER` et `LEAVE` ajoutés ; code de vérification de 8 caractères pour la saisie manuelle. |
 | D4 | Règle du bouton | **Bouton mort** (standard des tournois, personne ne saute sa grosse blind). L'autre option est un bouton qui avance simplement au joueur suivant : plus simple, mais un joueur peut parfois éviter une grosse blind lors d'une élimination. |
-| D5 | Format de partie | Type tournoi : tapis de départ fixe, élimination, pas de recave, pas d'ante, aucune arrivée en cours de partie (seulement la reconnexion). À l'abattage, toutes les mains encore en lice sont révélées automatiquement (pas de « muck ») ; un gagnant sans abattage ne montre pas ses cartes. |
+| D5 | Format de partie | Type tournoi : tapis de départ fixe, élimination, pas de recave, pas d'ante, aucune arrivée en cours de partie (seulement la reconnexion). À l'abattage, seuls les gagnants montrent leurs cartes ; les autres joueurs non couchés ont 5 secondes pour choisir de les montrer (règle du 21/12/2026 ; avant : toutes les mains en lice étaient révélées). |
 | D6 | Joueur « absent » | Après 2 dépassements de temps consécutifs, actions automatiques immédiates, et bouton « Je suis de retour ». |
 | D7 | Banque de temps | Automatique à la fin du minuteur (60 s par défaut pour toute la partie, désactivable). |
 | D8 | Sons à plusieurs téléphones | Sons répartis (les sons de chaque joueur sur son téléphone, les sons de table sur celui de l'hôte), avec le réglage « Tous les sons sur ce téléphone ». L'alerte des 5 dernières secondes ne sonne et ne vibre que chez le joueur concerné. |
