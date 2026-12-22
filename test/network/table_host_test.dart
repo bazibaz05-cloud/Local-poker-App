@@ -224,10 +224,10 @@ void main() {
         result.pots.single.shares.single.seat,
         h.seatOf(_otherOf(h, first)),
       );
-      expect(result.nextHandAt, h.clock.nowMs() + 4000);
+      expect(result.nextHandAt, h.clock.nowMs() + 6000);
       expect(alice.events.map((e) => e.type), contains(TableEventType.award));
       expect(alice.lastTable!.chipsAccounted, 4000);
-      h.advance(const Duration(seconds: 4));
+      h.advance(const Duration(seconds: 6));
       expect(h.host.game!.handNumber, 2);
     });
 
@@ -252,12 +252,18 @@ void main() {
         alice.last(MessageType.showdown)!,
       );
       expect(showdown.board, hasLength(5));
-      expect(showdown.hands, hasLength(2));
       expect(showdown.hands.every((s) => s.label.isNotEmpty), isTrue);
       final result = HandResultPayload.fromJson(
         alice.last(MessageType.handResult)!,
       );
       expect(result.wentToShowdown, isTrue);
+      // Seuls les gagnants montrent leurs cartes.
+      final winners = {for (final x in result.pots.single.shares) x.seat};
+      expect({for (final x in showdown.hands) x.seat}, winners);
+      expect({
+        for (final x in alice.lastTable!.seats)
+          if (x.cards != null) x.seat,
+      }, winners);
       // Ordre : SHOWDOWN, HAND_RESULT puis TABLE_STATE.
       final i = alice.types.lastIndexOf(MessageType.showdown);
       expect(alice.types.sublist(i, i + 3), [
@@ -265,6 +271,110 @@ void main() {
         MessageType.handResult,
         MessageType.tableState,
       ]);
+    });
+
+    test('abattage : le perdant peut montrer ses cartes', () {
+      final h = _headsUp();
+      final alice = h.links['Alice']!;
+      h.act(h.toAct, const PlayerAction.call());
+      h.act(h.toAct, const PlayerAction.check());
+      for (var street = 0; street < 3; street++) {
+        h.untilBetting();
+        h.act(h.toAct, const PlayerAction.check());
+        h.act(h.toAct, const PlayerAction.check());
+      }
+      h.advance(const Duration(milliseconds: 800));
+      final hidden = [
+        for (final s in alice.lastTable!.seats)
+          if (s.cards == null) s.seat,
+      ];
+      expect(hidden, hasLength(1));
+      final loser = [
+        'Alice',
+        'Bob',
+      ].firstWhere((p) => h.seatOf(p) == hidden.single);
+      // Mauvaise main : ignorée sans erreur.
+      h.send(
+        loser,
+        MessageType.showHand,
+        const ShowHandPayload(handNumber: 9).toJson(),
+      );
+      expect(
+        alice.lastTable!.seats.where((s) => s.cards == null),
+        hasLength(1),
+      );
+      h.send(
+        loser,
+        MessageType.showHand,
+        const ShowHandPayload(handNumber: 1).toJson(),
+      );
+      expect(alice.lastTable!.seats.every((s) => s.cards != null), isTrue);
+      expect(alice.lastTable!.events.single.type, TableEventType.show);
+      expect(
+        ShowdownPayload.fromJson(alice.last(MessageType.showdown)!).hands,
+        hasLength(2),
+      );
+      expect(alice.errors, isEmpty);
+      // La main suivante ne garde rien.
+      h.untilBetting();
+      expect(alice.lastTable!.seats.every((s) => s.cards == null), isTrue);
+    });
+
+    test('main gagnée sans abattage : le gagnant montre, le couché non', () {
+      final h = _headsUp();
+      final alice = h.links['Alice']!;
+      final folder = h.toAct;
+      final winner = h.other;
+      h.act(folder, const PlayerAction.fold());
+      final show = const ShowHandPayload(handNumber: 1).toJson();
+      h.send(folder, MessageType.showHand, show);
+      expect(alice.lastTable!.seats.every((s) => s.cards == null), isTrue);
+      h.send(winner, MessageType.showHand, show);
+      final shown = alice.lastTable!.seats.where((s) => s.cards != null);
+      expect(shown.single.seat, h.seatOf(winner));
+    });
+
+    test('montrer ses cartes pendant la main : ignoré', () {
+      final h = _headsUp();
+      h.send(
+        'Bob',
+        MessageType.showHand,
+        const ShowHandPayload(handNumber: 1).toJson(),
+      );
+      expect(h.links['Alice']!.last(MessageType.showdown), isNull);
+    });
+
+    test('regards : diffusés, effacés quand le joueur se couche', () {
+      final h = _headsUp();
+      final alice = h.links['Alice']!;
+      final actor = h.toAct;
+      LookingPayload last() =>
+          LookingPayload.fromJson(alice.last(MessageType.looking)!);
+      final look = const LookPayload(looking: true).toJson();
+      h.send(actor, MessageType.look, look);
+      expect(last().seats, {h.seatOf(actor)});
+      // Répété : rien de nouveau.
+      h.send(actor, MessageType.look, look);
+      expect(alice.of(MessageType.looking), hasLength(1));
+      h.act(actor, const PlayerAction.fold());
+      expect(last().seats, isEmpty);
+      // Plus de cartes en main : le regard est ignoré.
+      h.send(actor, MessageType.look, look);
+      expect(h.host.lookingSeats, isEmpty);
+    });
+
+    test("regards : rien n'est envoyé à une appli qui les ignore", () {
+      final h = HostHarness()..join('Alice');
+      final old = h.open('Vieux');
+      h.sendOn(old, MessageType.join, {'pseudo': 'Vieux'});
+      h.start();
+      h.send(
+        'Alice',
+        MessageType.look,
+        const LookPayload(looking: true).toJson(),
+      );
+      expect(h.links['Alice']!.of(MessageType.looking), hasLength(1));
+      expect(old.of(MessageType.looking), isEmpty);
     });
 
     test('tapis avant la fin : cartes montrées, 1,5 s entre les tours', () {
@@ -594,7 +704,7 @@ void main() {
       h.advance(const Duration(minutes: 5));
       expect(h.host.game!.handNumber, 1);
       h.host.resume();
-      h.advance(const Duration(milliseconds: 1999));
+      h.advance(const Duration(milliseconds: 3999));
       expect(h.host.game!.handNumber, 1);
       h.advance(const Duration(milliseconds: 1));
       expect(h.host.game!.handNumber, 2);

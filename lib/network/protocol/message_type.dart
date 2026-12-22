@@ -54,6 +54,15 @@ enum MessageType {
   /// « Je suis de retour » : le joueur absent reprend la main.
   sitBack('SIT_BACK', MessageDirection.toHost),
 
+  /// Le joueur regarde ses cartes, ou arrête de les regarder.
+  look('LOOK', MessageDirection.toHost),
+
+  /// Le joueur montre ses cartes après la main.
+  showHand('SHOW_HAND', MessageDirection.toHost),
+
+  /// Sièges des joueurs en train de regarder leurs cartes.
+  looking('LOOKING', MessageDirection.toClient),
+
   /// Battement de cœur du client.
   ping('PING', MessageDirection.toHost),
 

@@ -79,6 +79,7 @@ class SeatTile extends StatelessWidget {
     this.won,
     this.allIn = false,
     this.reducedMotion = false,
+    this.looking = false,
     super.key,
   });
 
@@ -93,6 +94,9 @@ class SeatTile extends StatelessWidget {
 
   /// Animations réduites : bordure fixe au lieu du halo pulsé.
   final bool reducedMotion;
+
+  /// Regarde ses cartes en ce moment.
+  final bool looking;
 
   /// Badges de position.
   final List<SeatBadge> badges;
@@ -158,11 +162,29 @@ class SeatTile extends StatelessWidget {
         ],
       );
     }
+    if (looking) {
+      ringed = Stack(
+        clipBehavior: Clip.none,
+        children: [
+          ringed,
+          const Positioned(
+            left: -6,
+            top: -4,
+            child: CircleAvatar(
+              radius: 10,
+              backgroundColor: AppColors.text,
+              child: Icon(Icons.visibility, size: 14, color: Colors.black),
+            ),
+          ),
+        ],
+      );
+    }
     final cards = seat.cards;
     final label = [
       seat.pseudo,
       '${formatChips(stack ?? seat.stack)} jetons',
       ?status,
+      if (looking) Textes.looksAtCards,
       if (badges.isNotEmpty) badges.map((b) => b.label).join(', '),
       if (t != null) Textes.yourTurn,
     ].join(', ');

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../router.dart';
 import '../textes.dart';
 import 'settings_controller.dart';
 
@@ -18,6 +19,14 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          ListTile(
+            leading: const Icon(Icons.style),
+            title: const Text(Textes.designTitle),
+            subtitle: Text(settings.design.label),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => Navigator.pushNamed(context, Routes.design),
+          ),
+          const Divider(),
           SwitchListTile(
             title: const Text(Textes.sound),
             value: settings.soundOn,

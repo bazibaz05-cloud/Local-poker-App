@@ -1020,3 +1020,67 @@ final class GameOverPayload {
     'standings': [for (final s in standings) s.toJson()],
   };
 }
+
+/// `LOOK` (client → hôte) : le joueur regarde ses cartes, ou arrête.
+final class LookPayload {
+  /// Crée le contenu.
+  const LookPayload({required this.looking});
+
+  /// Lit le contenu.
+  factory LookPayload.fromJson(JsonMap json) =>
+      LookPayload(looking: json.reqBool('looking'));
+
+  /// Vrai tant que les cartes sont levées.
+  final bool looking;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'looking': looking};
+}
+
+/// `LOOKING` (hôte → tous) : sièges des joueurs qui regardent leurs cartes.
+final class LookingPayload {
+  /// Crée le contenu.
+  const LookingPayload({required this.handNumber, required this.seats});
+
+  /// Lit le contenu.
+  factory LookingPayload.fromJson(JsonMap json) => LookingPayload(
+    handNumber: json.reqInt('handNumber', min: 0),
+    seats: json
+        .reqList(
+          'seats',
+          (item) => item is int && item >= 0 && item <= 7
+              ? item
+              : throw const FormatException('Siège invalide'),
+          maxLength: 8,
+        )
+        .toSet(),
+  );
+
+  /// Main concernée.
+  final int handNumber;
+
+  /// Sièges.
+  final Set<int> seats;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {
+    'handNumber': handNumber,
+    'seats': [...seats]..sort(),
+  };
+}
+
+/// `SHOW_HAND` (client → hôte) : le joueur montre ses cartes après la main.
+final class ShowHandPayload {
+  /// Crée le contenu.
+  const ShowHandPayload({required this.handNumber});
+
+  /// Lit le contenu.
+  factory ShowHandPayload.fromJson(JsonMap json) =>
+      ShowHandPayload(handNumber: json.reqInt('handNumber', min: 1));
+
+  /// Main concernée.
+  final int handNumber;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'handNumber': handNumber};
+}

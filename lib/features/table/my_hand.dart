@@ -23,8 +23,12 @@ class MyHand extends StatefulWidget {
     this.folded = false,
     this.cardWidth = 64,
     this.haptics = true,
+    this.onLook,
     super.key,
   });
+
+  /// Appelé quand je lève ou repose mes cartes.
+  final void Function({required bool looking})? onLook;
 
   /// Mes cartes.
   final List<Card> cards;
@@ -52,6 +56,13 @@ class _MyHandState extends State<MyHand> {
     if (_visible == visible) return;
     if (visible && widget.haptics) HapticFeedback.selectionClick();
     setState(() => _visible = visible);
+    widget.onLook?.call(looking: visible);
+  }
+
+  @override
+  void dispose() {
+    if (_visible) widget.onLook?.call(looking: false);
+    super.dispose();
   }
 
   @override

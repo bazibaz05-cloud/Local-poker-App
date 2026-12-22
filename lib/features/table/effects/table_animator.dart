@@ -10,6 +10,7 @@ import '../../../app/theme.dart';
 import '../../../network/network.dart';
 import '../poker_table.dart';
 import '../table_ui.dart';
+import 'table_cues.dart';
 import 'table_plan.dart';
 
 /// Image d'une animation en cours : l'état précédent, le plan et le temps
@@ -97,7 +98,9 @@ class _AnimatedPokerTableState extends State<AnimatedPokerTable>
     with SingleTickerProviderStateMixin {
   late final Ticker _ticker = createTicker(_onTick);
   final _elapsed = ValueNotifier<int>(0);
-  final _timers = <Timer>{};
+  late final _cues = TableCues((cue) {
+    if (mounted) widget.onSound?.call(cue);
+  });
   TableStatePayload? _previous;
   TablePlan _plan = TablePlan.none;
   int? _requestId;
@@ -136,9 +139,7 @@ class _AnimatedPokerTableState extends State<AnimatedPokerTable>
     if (_plan.flights.isNotEmpty || _plan.flips.isNotEmpty) {
       unawaited(_ticker.start());
     }
-    for (final cue in plan.sounds) {
-      _schedule(cue);
-    }
+    _cues.schedule(plan);
     if (plan.levelUp case final level?) {
       _levelUp = level;
       _levelTimer?.cancel();
@@ -146,21 +147,6 @@ class _AnimatedPokerTableState extends State<AnimatedPokerTable>
         if (mounted) setState(() => _levelUp = null);
       });
     }
-  }
-
-  void _schedule(SoundCue cue) {
-    final onSound = widget.onSound;
-    if (onSound == null) return;
-    if (cue.delayMs <= 0) {
-      onSound(cue);
-      return;
-    }
-    late final Timer timer;
-    timer = Timer(Duration(milliseconds: cue.delayMs), () {
-      _timers.remove(timer);
-      if (mounted) widget.onSound?.call(cue);
-    });
-    _timers.add(timer);
   }
 
   void _onTick(Duration elapsed) {
@@ -186,9 +172,7 @@ class _AnimatedPokerTableState extends State<AnimatedPokerTable>
   void dispose() {
     _ticker.dispose();
     _elapsed.dispose();
-    for (final t in _timers) {
-      t.cancel();
-    }
+    _cues.dispose();
     _levelTimer?.cancel();
     super.dispose();
   }

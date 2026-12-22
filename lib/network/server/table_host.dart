@@ -114,6 +114,11 @@ final class TableHost {
   ({int requestId, String playerId})? _lastExpired;
   final List<TableEvent> _pendingEvents = [];
   int? _nextHandAt;
+
+  /// Mains de l'abattage gardées cachées (les perdants qui n'ont rien
+  /// choisi), et mains montrées par choix après la main.
+  Set<int> _mucked = const {};
+  final Set<int> _shownByChoice = {};
   bool _closed = false;
 
   late final _HostTimer _actionTimer;
@@ -163,6 +168,18 @@ final class TableHost {
   bool isConnected(String playerId) =>
       _memberById(playerId)?.connected ?? false;
 
+  /// Sièges des joueurs qui regardent leurs cartes en ce moment.
+  Set<int> get lookingSeats => {
+    for (final m in _members)
+      if (m.looking) ?m.seat,
+  };
+
+  /// Sièges dont les cartes sont publiques pour la main en cours.
+  Set<int> get publicSeats => {
+    ...?_game?.hand?.revealedSeats.where((s) => !_mucked.contains(s)),
+    ..._shownByChoice,
+  };
+
   /// Vrai si le joueur [playerId] est marqué absent.
   bool isAbsent(String playerId) => _memberById(playerId)?.absent ?? false;
 
@@ -196,6 +213,7 @@ final class TableHost {
     final member = session.member;
     if (member == null || member.session != session) return;
     member.session = null;
+    _setLooking(member, looking: false);
     _log('Déconnexion : ${member.pseudo}.');
     _afterConnectionChange(member, TableEventType.disconnected);
   }
@@ -274,8 +292,10 @@ final class TableHost {
         ..seat = game.seatOf(m.id)
         ..absent = false
         ..consecutiveTimeouts = 0
-        ..timeBankMs = bank;
+        ..timeBankMs = bank
+        ..looking = false;
     }
+    _forgetShownHands();
     _phase = TablePhase.playing;
     _paused = false;
     _request = null;
@@ -416,6 +436,10 @@ final class TableHost {
         _onAction(member, PlayerActionPayload.fromJson(payload));
       case MessageType.sitBack:
         _onSitBack(member);
+      case MessageType.look:
+        _setLooking(member, looking: LookPayload.fromJson(payload).looking);
+      case MessageType.showHand:
+        _onShowHand(member, ShowHandPayload.fromJson(payload));
       case MessageType.leave:
         _log('Départ : ${member.pseudo}.');
         _closeSession(session, CloseCodes.normal, 'Au revoir');
@@ -454,7 +478,7 @@ final class TableHost {
       pseudo: pseudo,
       // Le jeton est un secret : toujours tiré d'une source sûre.
       token: generatePlayerToken(),
-    );
+    )..signals = join.signals;
     _members.add(member);
     member.session = session;
     session.member = member;
@@ -479,7 +503,9 @@ final class TableHost {
       zombie.member = null;
       _closeSession(zombie, CloseCodes.replaced, 'Connexion remplacée');
     }
-    member.session = session;
+    member
+      ..session = session
+      ..signals = reconnect.signals;
     session.member = member;
     _log('Retour : ${member.pseudo} (version ${reconnect.lastStateVersion}).');
     _sendJoinAck(member, reconnected: true);
@@ -493,11 +519,83 @@ final class TableHost {
       if (request != null && request.playerId == member.id) {
         _sendRequest(request);
       }
+      final looking = lookingSeats;
+      if (looking.isNotEmpty && member.signals) {
+        _send(member, MessageType.looking, _lookingJson(looking));
+      }
       if (_lastGameOver case final over?) {
         _send(member, MessageType.gameOver, over.toJson());
       }
     }
     _afterConnectionChange(member, TableEventType.reconnected);
+  }
+
+  // ---------------------------------------------------------------------------
+  // Regards et cartes montrées par choix
+  // ---------------------------------------------------------------------------
+
+  void _setLooking(_Member member, {required bool looking}) {
+    final seat = member.seat;
+    final player = seat == null ? null : _game?.hand?.player(seat);
+    // On ne regarde que des cartes que l'on tient encore.
+    final allowed =
+        looking &&
+        _phase == TablePhase.playing &&
+        player != null &&
+        !player.hasFolded;
+    if (member.looking == allowed) return;
+    member.looking = allowed;
+    _broadcastLooking();
+  }
+
+  void _clearLooking() {
+    if (_members.every((m) => !m.looking)) return;
+    for (final m in _members) {
+      m.looking = false;
+    }
+    _broadcastLooking();
+  }
+
+  JsonMap _lookingJson(Set<int> seats) =>
+      LookingPayload(handNumber: _game?.handNumber ?? 0, seats: seats).toJson();
+
+  void _broadcastLooking() {
+    final json = jsonEncode(_lookingJson(lookingSeats));
+    onBroadcast?.call(MessageType.looking, json);
+    for (final m in _members) {
+      if (m.signals) _sendEncoded(m, MessageType.looking, json);
+    }
+    _notify();
+  }
+
+  /// Le joueur montre ses cartes entre deux mains. Une demande arrivée trop
+  /// tard, ou sans objet, est ignorée : ce n'est pas une erreur de jeu.
+  void _onShowHand(_Member member, ShowHandPayload show) {
+    final hand = _game?.hand;
+    final seat = member.seat;
+    if (hand == null || seat == null) return;
+    if (hand.phase != HandPhase.complete ||
+        hand.handNumber != show.handNumber) {
+      return;
+    }
+    final player = hand.player(seat);
+    if (player == null || player.hasFolded || publicSeats.contains(seat)) {
+      return;
+    }
+    _shownByChoice.add(seat);
+    _pendingEvents.add(
+      TableEvent(TableEventType.show, {
+        'seat': seat,
+        'cards': cardsToWire(player.holeCards),
+      }),
+    );
+    _broadcast(MessageType.showdown, buildShowdown(hand, publicSeats).toJson());
+    _publish();
+  }
+
+  void _forgetShownHands() {
+    _mucked = const {};
+    _shownByChoice.clear();
   }
 
   void _onSitBack(_Member member) {
@@ -649,6 +747,8 @@ final class TableHost {
     final game = _game;
     if (game == null || _phase != TablePhase.playing || game.isOver) return;
     _nextHandAt = null;
+    _forgetShownHands();
+    _clearLooking();
     final events = game.startHand();
     final dealt = events.indexWhere((e) => e is HoleCardsDealt);
     final before = dealt < 0 ? events : events.sublist(0, dealt);
@@ -739,7 +839,17 @@ final class TableHost {
   /// suivante.
   void _handleEngineEvents(List<GameEvent> events) {
     final game = _game!;
-    _pendingEvents.addAll(events.map(encodeGameEvent));
+    for (final e in events.whereType<PlayerActed>()) {
+      if (e.kind != ActionKind.fold) continue;
+      if (_memberAtSeat(e.seat) case final m?) {
+        _setLooking(m, looking: false);
+      }
+    }
+    final mucked = muckedSeats(events);
+    if (mucked.isNotEmpty) _mucked = mucked;
+    _pendingEvents.addAll(
+      events.map((e) => encodeGameEvent(e, mucked: mucked)),
+    );
     final now = _clock.nowMs();
     final ended = events.whereType<HandEnded>().firstOrNull;
     final over = events.whereType<GameOver>().firstOrNull;
@@ -749,13 +859,17 @@ final class TableHost {
       _nextHandAt =
           now +
           timings.betweenHands.inMilliseconds +
-          sidePots * timings.perSidePot.inMilliseconds;
+          sidePots * timings.perSidePot.inMilliseconds +
+          (_someoneCanShow(game) ? timings.showChoice.inMilliseconds : 0) +
+          (events.any((e) => e is PlayerEliminated)
+              ? timings.elimination.inMilliseconds
+              : 0);
     }
     final showdown = events.whereType<ShowdownEvaluated>().firstOrNull;
     if (showdown != null) {
       _broadcast(
         MessageType.showdown,
-        buildShowdown(game.hand!, showdown).toJson(),
+        buildShowdown(game.hand!, publicSeats).toJson(),
       );
     }
     if (ended != null) {
@@ -793,6 +907,14 @@ final class TableHost {
     }
   }
 
+  /// Vrai si un joueur encore en lice a des cartes cachées à montrer.
+  bool _someoneCanShow(Game game) {
+    final public = publicSeats;
+    return game.hand!.players.any(
+      (p) => !p.hasFolded && !public.contains(p.seat),
+    );
+  }
+
   void _openRequest(int seat) {
     final game = _game!;
     final member = _memberAtSeat(seat)!;
@@ -825,6 +947,7 @@ final class TableHost {
     _levelTimer.cancel();
     _request = null;
     _nextHandAt = null;
+    _clearLooking();
     _lastGameOver = GameOverPayload(
       gameNumber: _gameNumber,
       standings: [
@@ -931,6 +1054,7 @@ final class TableHost {
   }) {
     final game = _game!;
     final view = TableView.fromGame(game);
+    final public = publicSeats;
     final now = _paused ? _pausedAt : _clock.nowMs();
     final request = _request;
     final levelDue = _levelTimer.dueAt;
@@ -979,7 +1103,9 @@ final class TableHost {
             bet: s.committedStreet,
             status: s.status,
             hasCards: cardsDealt && s.hasCards,
-            cards: s.revealedCards,
+            cards: public.contains(s.seat)
+                ? s.revealedCards ?? game.hand?.player(s.seat)?.holeCards
+                : null,
             connected: _memberById(s.playerId)?.connected ?? false,
             absent: _memberById(s.playerId)?.absent ?? true,
             timeBankMs: _memberById(s.playerId)?.timeBankMs ?? 0,
@@ -1170,6 +1296,12 @@ final class _Member {
   bool departed = false;
   int consecutiveTimeouts = 0;
   int timeBankMs = 0;
+
+  /// Son appli comprend `LOOKING`.
+  bool signals = false;
+
+  /// Il regarde ses cartes en ce moment.
+  bool looking = false;
 
   bool get connected => session != null;
 }

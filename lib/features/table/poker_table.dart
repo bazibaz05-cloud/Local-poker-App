@@ -211,6 +211,7 @@ class PokerTable extends StatelessWidget {
                         s.status == SeatStatus.allIn &&
                         t.phase != WirePhase.complete,
                     reducedMotion: reducedMotion,
+                    looking: ui.looking.contains(s.seat),
                   ),
                 ),
             if (f != null)

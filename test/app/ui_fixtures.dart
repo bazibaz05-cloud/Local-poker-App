@@ -73,7 +73,32 @@ TableUi uiOf(
     handResult: m.handResult,
     gameOver: m.gameOver,
     isHost: isHost,
+    looking: m.looking,
+    signals: m.joinAck?.signals ?? false,
   );
+}
+
+/// Joue la main en cours jusqu'au bout en suivant ou en checkant, ou
+/// seulement jusqu'à ce que [stop] soit vrai.
+void playOut(HostHarness h, {bool Function()? stop}) {
+  final hand = h.host.game!.handNumber;
+  for (var guard = 0; guard < 400; guard++) {
+    if (h.host.game!.handNumber != hand ||
+        h.host.lastTableState!.phase == WirePhase.complete ||
+        (h.betting && (stop?.call() ?? false))) {
+      return;
+    }
+    if (!h.betting) {
+      if (!h.clock.runNext()) return;
+      continue;
+    }
+    final who = h.toAct;
+    final options = h.links[who]!.lastRequest!.options;
+    h.act(
+      who,
+      options.canCheck ? const PlayerAction.check() : const PlayerAction.call(),
+    );
+  }
 }
 
 /// Instantanés de la table reçus par [pseudo], dans l'ordre.

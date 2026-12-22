@@ -55,6 +55,9 @@ final class ClientTableModel {
   /// Classement final.
   GameOverPayload? gameOver;
 
+  /// Derniers regards signalés par l'hôte.
+  LookingPayload? lookingState;
+
   /// Dernière erreur reçue.
   ErrorPayload? lastError;
 
@@ -84,6 +87,12 @@ final class ClientTableModel {
     return h.cards;
   }
 
+  /// Sièges des joueurs qui regardent leurs cartes en ce moment.
+  Set<int> get looking {
+    final l = lookingState;
+    return l != null && l.handNumber == table?.handNumber ? l.seats : const {};
+  }
+
   /// Applique un message de l'hôte. Renvoie `null` pour les messages qui ne
   /// touchent pas le modèle (`PONG`…). Lève une [FormatException] si le
   /// contenu est invalide.
@@ -109,6 +118,7 @@ final class ClientTableModel {
           showdown = null;
           handResult = null;
           gameOver = null;
+          lookingState = null;
         }
         game = start;
         return ModelChange(message.type, start);
@@ -142,6 +152,10 @@ final class ClientTableModel {
         final r = HandResultPayload.fromJson(json);
         handResult = r;
         return ModelChange(message.type, r);
+      case MessageType.looking:
+        final l = LookingPayload.fromJson(json);
+        lookingState = l;
+        return ModelChange(message.type, l);
       case MessageType.gameOver:
         final over = GameOverPayload.fromJson(json);
         gameOver = over;
@@ -158,6 +172,8 @@ final class ClientTableModel {
           MessageType.playerAction ||
           MessageType.leave ||
           MessageType.sitBack ||
+          MessageType.look ||
+          MessageType.showHand ||
           MessageType.ping:
         return null;
     }
@@ -179,6 +195,7 @@ final class ClientTableModel {
     showdown = null;
     handResult = null;
     gameOver = null;
+    lookingState = null;
     lastError = null;
     snaps = 0;
   }

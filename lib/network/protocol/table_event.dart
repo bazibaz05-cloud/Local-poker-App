@@ -45,6 +45,9 @@ enum TableEventType {
   /// Cartes montrées (abattage, ou tapis avant la fin).
   reveal('REVEAL'),
 
+  /// Un joueur choisit de montrer ses cartes après la main.
+  show('SHOW'),
+
   /// Cartes communes retournées.
   board('BOARD'),
 

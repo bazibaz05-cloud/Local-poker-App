@@ -94,6 +94,8 @@ final class BotClient {
     required this.actionTimeout,
     this.chaos = ChaosSettings.none,
     this.thinkTime = Duration.zero,
+    this.lookChance = 0.5,
+    this.showChance = 0.25,
     this.freezeDuration = const Duration(seconds: 15),
   }) : _clock = clock,
        client = PokerClient(clock: clock, timings: timings);
@@ -115,6 +117,12 @@ final class BotClient {
 
   /// Temps de réflexion maximal d'une réponse normale.
   final Duration thinkTime;
+
+  /// Probabilité de regarder ses cartes avant de parler.
+  final double lookChance;
+
+  /// Probabilité de montrer ses cartes après une main.
+  final double showChance;
 
   /// Minuteur d'action de la table (pour calibrer les réponses lentes).
   final Duration actionTimeout;
@@ -168,12 +176,31 @@ final class BotClient {
             _onRequest(request);
           case final TableStatePayload state:
             _onTable(state, animate: change.animate);
+          case final HandResultPayload result:
+            _onResult(result);
           case final ErrorPayload error:
             _onError(error);
           default:
         }
       case StageChanged() || ActionSent():
     }
+  }
+
+  /// Entre deux mains : montre parfois ses cartes ([showChance]).
+  void _onResult(HandResultPayload result) {
+    if (random.nextDouble() >= showChance) return;
+    final wait = 300 + random.nextInt(1500);
+    _later(
+      thinkTime == Duration.zero ? Duration.zero : Duration(milliseconds: wait),
+      () => client.showHand(result.handNumber),
+    );
+  }
+
+  /// Regarde ses cartes un instant, comme un vrai joueur ([lookChance]).
+  void _maybeLook(Duration think) {
+    if (random.nextDouble() >= lookChance) return;
+    client.look(looking: true);
+    _later(think * 0.7, () => client.look(looking: false));
   }
 
   void _onTable(TableStatePayload state, {required bool animate}) {
@@ -372,6 +399,7 @@ final class BotClient {
     final think = thinkTime.inMicroseconds == 0
         ? Duration.zero
         : Duration(microseconds: random.nextInt(thinkTime.inMicroseconds));
+    _maybeLook(think);
     _later(think, respond);
   }
 

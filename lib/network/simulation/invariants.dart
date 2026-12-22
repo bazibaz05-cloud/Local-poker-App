@@ -71,7 +71,8 @@ final class SimulationLedger {
 /// Contrôles côté hôte, branchés sur les observateurs de [TableHost].
 ///
 /// - Aucune carte d'un autre joueur ne part vers un joueur tant que le
-///   moteur ne l'a pas montrée.
+///   joueur ne l'a pas montrée (abattage gagné, tapis avant la fin ou
+///   choix).
 /// - `SHOWDOWN` ne contient que des joueurs non couchés.
 /// - Chaque instantané conserve le total des jetons.
 /// - Chaque fin de partie a un seul vainqueur, qui a tous les jetons.
@@ -94,7 +95,7 @@ final class HostAuditor {
     final hand = game?.hand;
     if (game == null || hand == null) return;
     final recipientSeat = game.seatOf(playerId);
-    final revealed = hand.revealedSeats;
+    final revealed = host.publicSeats;
     final hidden = <String, int>{};
     for (final p in hand.players) {
       if (p.seat == recipientSeat || revealed.contains(p.seat)) continue;
