@@ -580,10 +580,13 @@ final class SceneDirector {
     final left = next == null
         ? double.infinity
         : _model.ui.remainingMs(next) / 1000 - at - 0.3;
-    final length = min(abductionLength, left / places.length);
-    // Trop court pour être lisible : la chaise se vide, sans créature.
-    if (length < _shortest) return;
-    for (final (n, i) in places.indexed) {
+    // S'il n'y a pas le temps pour tous, les autres chaises se vident sans
+    // créature ; je passe en premier.
+    final fit = left.isFinite ? max(0, left / _shortest).floor() : 7;
+    final shown = [...places]..sort();
+    if (shown.length > fit) shown.length = fit;
+    final length = min(abductionLength, left / max(1, shown.length));
+    for (final (n, i) in shown.indexed) {
       final creature = _relics[i]!;
       _leaving.add(i);
       _abductions.add(

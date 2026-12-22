@@ -7,6 +7,7 @@ import '../../app/session/host_session.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
+import '../design/design_tile.dart';
 
 /// Résumé lisible de la configuration de la table.
 class TableConfigSummary extends StatelessWidget {
@@ -219,6 +220,8 @@ class HostLobbyView extends StatelessWidget {
         const Divider(),
         LobbyPlayerList(lobby: lobby, myId: myId, onKick: onKick),
         const Divider(),
+        const DesignTile(),
+        const Divider(),
         TableConfigSummary(config: lobby.config),
         const SizedBox(height: 16),
         if (!lobby.canStart)
@@ -307,6 +310,8 @@ class PlayerLobbyView extends StatelessWidget {
         const SizedBox(height: 16),
         const Divider(),
         LobbyPlayerList(lobby: lobby, myId: myId),
+        const Divider(),
+        const DesignTile(),
         const Divider(),
         TableConfigSummary(config: lobby.config),
       ],

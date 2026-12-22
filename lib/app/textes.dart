@@ -221,7 +221,11 @@ abstract final class Textes {
 
   /// Bouton du choix du design.
   static const chooseDesign = 'Changer de design';
+
+  /// Menu du design réaliste.
   static const gestures = 'Gestes et objets';
+
+  /// Ferme un panneau.
   static const close = 'Fermer';
 
   /// Explication du choix du design.

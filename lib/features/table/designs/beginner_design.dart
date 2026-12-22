@@ -635,15 +635,16 @@ class _Info extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
+          FitText(
             title,
+            alignment: Alignment.centerLeft,
             style: TextStyle(
               fontSize: 1.4 * em,
               fontWeight: FontWeight.w700,
               height: 1.2,
             ),
           ),
-          Text(detail),
+          FitText(detail, alignment: Alignment.centerLeft),
         ],
       ),
     );

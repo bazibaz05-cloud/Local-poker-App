@@ -10,7 +10,6 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_local/app/settings/table_design.dart';
@@ -27,38 +26,13 @@ import 'package:poker_local/features/table/table_screen.dart';
 import 'package:poker_local/features/table/table_ui.dart';
 import 'package:poker_local/network/network.dart';
 
+import '../../test/app/designs/fonts.dart';
 import '../../test/app/ui_fixtures.dart';
 
 final _key = GlobalKey();
 final _out =
     Platform.environment['SCREENSHOT_DIR'] ?? 'build/screenshots/designs';
 final _only = Platform.environment['DESIGN'];
-
-Future<void> _loadFonts() async {
-  Future<ByteData> file(String path) async =>
-      ByteData.sublistView(File(path).readAsBytesSync());
-  final material =
-      '${Platform.environment['FLUTTER_ROOT'] ?? '/root/flutter'}'
-      '/bin/cache/artifacts/material_fonts';
-  final families = <String, List<String>>{
-    for (final f in ['Roboto', 'FlutterTest'])
-      f: [
-        for (final w in ['Regular', 'Medium', 'Bold'])
-          '$material/Roboto-$w.ttf',
-      ],
-    'MaterialIcons': ['$material/MaterialIcons-Regular.otf'],
-  };
-  for (final f in Directory('assets/fonts').listSync().whereType<File>()) {
-    final name = f.uri.pathSegments.last;
-    if (!name.endsWith('.ttf')) continue;
-    families.putIfAbsent(name.split('-').first, () => []).add(f.path);
-  }
-  for (final MapEntry(key: family, value: files) in families.entries) {
-    final loader = FontLoader(family);
-    files.map(file).forEach(loader.addFont);
-    await loader.load();
-  }
-}
 
 Future<void> _shot(WidgetTester tester, String name) async {
   final boundary = tester.renderObject<RenderRepaintBoundary>(find.byKey(_key));
@@ -113,7 +87,7 @@ DesignActions _actions(WidgetTester tester) =>
 
 void main() {
   BeginnerDesign.calculator = computeOdds;
-  setUpAll(_loadFonts);
+  setUpAll(loadAppFonts);
 
   final designs = [
     for (final d in TableDesign.values)

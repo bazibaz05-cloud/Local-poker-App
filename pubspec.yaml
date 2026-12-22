@@ -35,6 +35,8 @@ flutter:
   # Sons de remplacement générés par tool/generate_placeholder_sounds.dart.
   assets:
     - assets/sounds/
+    # Sons du design réaliste, faits par tool/sounds/render.mjs.
+    - assets/sounds/saloon/
     # Licences des polices (SIL Open Font License 1.1).
     - assets/fonts/OFL.txt
   # Polices des designs de la table.
