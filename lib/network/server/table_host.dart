@@ -11,6 +11,7 @@ import '../protocol/game_payloads.dart';
 import '../protocol/ids.dart';
 import '../protocol/message.dart';
 import '../protocol/message_type.dart';
+import '../protocol/player_style.dart';
 import '../protocol/session_payloads.dart';
 import '../protocol/table_event.dart';
 import '../util/clock.dart';
@@ -172,6 +173,11 @@ final class TableHost {
   Set<int> get lookingSeats => {
     for (final m in _members)
       if (m.looking) ?m.seat,
+  };
+
+  /// Apparence choisie par chaque joueur, par identifiant.
+  Map<String, PlayerStyle> get styles => {
+    for (final m in _members) m.id: ?m.style,
   };
 
   /// Dernier geste de chaque siège.
@@ -448,6 +454,12 @@ final class TableHost {
         _onShowHand(member, ShowHandPayload.fromJson(payload));
       case MessageType.gesture:
         _onGesture(member, GesturePayload.fromJson(payload).gesture);
+      case MessageType.setStyle:
+        final style = SetStylePayload.fromJson(payload).style;
+        if (style == member.style) return;
+        member.style = style;
+        _broadcastLobby();
+        _notify();
       case MessageType.leave:
         _log('Départ : ${member.pseudo}.');
         _closeSession(session, CloseCodes.normal, 'Au revoir');
@@ -1235,6 +1247,7 @@ final class TableHost {
             pseudo: m.pseudo,
             connected: m.connected,
             isHost: m.id == _hostPlayerId,
+            style: m.style,
           ),
     ],
     maxPlayers: _config.maxPlayers,
@@ -1341,6 +1354,9 @@ final class _Member {
 
   /// Son appli comprend `GESTURED`.
   bool gestures = false;
+
+  /// Son personnage, ses cartes et ses jetons, s'il les a choisis.
+  PlayerStyle? style;
 
   /// Heure de son dernier geste.
   int? gestureAt;

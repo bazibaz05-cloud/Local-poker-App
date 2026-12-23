@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../../network/protocol/player_style.dart';
 import 'people.dart';
 import 'pixel_props.dart';
 import 'raster.dart';
@@ -276,7 +277,7 @@ final class CreatureArt {
       case Creature.flower:
         _flower(g, chair, fx.t, now, victim);
       case Creature.saucer:
-        _saucer(g, chair, fx.t, now, victim);
+        _saucer(g, chair, fx.t, now, victim, s.poses[fx.seat].style);
       case Creature.worm:
         final cy = chair.y + 62 - ease(span(fx.t, 0.25, 0.48)) * 92;
         final sink = ease(span(fx.t, 0.54, 0.72));
@@ -496,6 +497,7 @@ final class CreatureArt {
     double q,
     double now,
     void Function(Raster g) victim,
+    PlayerStyle style,
   ) {
     final x = chair.x;
     final y = chair.y;
@@ -528,10 +530,11 @@ final class CreatureArt {
             values[i % values.length],
             x + sin(i * 2 + now * 2) * 16 * (1 - v),
             at,
+            style: style,
           );
         } else {
           g.image(
-            props.backOf(13, 10),
+            props.backOf(13, 10, style),
             x + cos(i * 3 + now * 2) * 18 * (1 - v) - 6,
             at,
           );

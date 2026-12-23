@@ -8,6 +8,7 @@ import '../../app/textes.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
 import '../design/design_tile.dart';
+import '../style/style_tile.dart';
 
 /// Résumé lisible de la configuration de la table.
 class TableConfigSummary extends StatelessWidget {
@@ -95,11 +96,12 @@ class LobbyPlayerList extends StatelessWidget {
         for (final p in lobby.players)
           ListTile(
             contentPadding: EdgeInsets.zero,
-            leading: CircleAvatar(
-              backgroundColor: p.connected
+            leading: PlayerBadge(
+              style: p.style,
+              fallback: initialsOf(p.pseudo),
+              background: p.connected
                   ? AppColors.feltLight
                   : AppColors.inactive,
-              child: Text(initialsOf(p.pseudo)),
             ),
             title: Text(
               p.id == myId ? '${p.pseudo} (vous)' : p.pseudo,
@@ -173,6 +175,7 @@ class HostLobbyView extends StatelessWidget {
         LobbyPlayerList(lobby: lobby, myId: myId, onKick: onKick),
         const Divider(),
         const DesignTile(),
+        const StyleTile(),
         const Divider(),
         TableConfigSummary(config: lobby.config),
         const SizedBox(height: 16),
@@ -431,6 +434,7 @@ class PlayerLobbyView extends StatelessWidget {
         LobbyPlayerList(lobby: lobby, myId: myId),
         const Divider(),
         const DesignTile(),
+        const StyleTile(),
         const Divider(),
         TableConfigSummary(config: lobby.config),
       ],

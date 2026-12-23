@@ -242,6 +242,33 @@ abstract final class Textes {
       'Poker Local fonctionne uniquement en réseau local, sans Internet ni '
       'serveur. Les jetons sont fictifs : aucune mise d’argent réel.';
 
+  // Mon personnage
+
+  /// Titre de la personnalisation.
+  static const styleTitle = 'Mon personnage';
+
+  /// Explication de la personnalisation.
+  static const styleHint = 'Visage, dos des cartes et jetons, vus par tous';
+
+  /// Bouton qui tire une apparence au hasard.
+  static const styleRandom = 'Au hasard';
+
+  /// Bouton qui oublie les choix.
+  static const styleReset = 'Revenir à l’apparence d’origine';
+
+  /// Description de l'aperçu.
+  static const stylePreview =
+      'Aperçu de votre personnage, de vos cartes et de vos jetons';
+
+  /// Onglets de la personnalisation.
+  static const styleTabPerson = 'Personnage';
+
+  /// Voir [styleTabPerson].
+  static const styleTabCards = 'Cartes';
+
+  /// Voir [styleTabPerson].
+  static const styleTabChips = 'Jetons';
+
   // Designs de la table
 
   /// Titre du choix du design.
@@ -340,9 +367,6 @@ abstract final class Textes {
 
   /// Voir [optionColors].
   static const optionFelt = 'Tapis';
-
-  /// Voir [optionColors].
-  static const optionCardBack = 'Dos des cartes';
 
   /// Voir [optionColors].
   static const optionMood = 'Ambiance';

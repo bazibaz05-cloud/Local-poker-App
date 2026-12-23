@@ -6,6 +6,7 @@ import '../../app/settings/settings_controller.dart';
 import '../../app/settings/table_design.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
+import '../../network/protocol/player_style.dart';
 import '../table/table_screen.dart';
 import 'design_sample.dart';
 
@@ -38,6 +39,7 @@ class DesignScreen extends ConsumerWidget {
               selected: current == design,
               blocked: design.helpsBeginners && !beginner,
               choices: settings.designChoices,
+              style: settings.style,
               onSelect: () =>
                   controller.update((s) => s.copyWith(design: design)),
               onChoice: (option, index) => controller.update(
@@ -58,6 +60,7 @@ class _DesignCard extends StatelessWidget {
     required this.selected,
     required this.blocked,
     required this.choices,
+    required this.style,
     required this.onSelect,
     required this.onChoice,
   });
@@ -68,6 +71,7 @@ class _DesignCard extends StatelessWidget {
   /// Interdit par l'hôte de la table en cours.
   final bool blocked;
   final DesignChoices choices;
+  final PlayerStyle? style;
   final VoidCallback onSelect;
   final void Function(DesignOption option, int index) onChoice;
 
@@ -96,7 +100,11 @@ class _DesignCard extends StatelessWidget {
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    DesignPreview(design: design, choices: choices),
+                    DesignPreview(
+                      design: design,
+                      choices: choices,
+                      style: style,
+                    ),
                     const SizedBox(width: 14),
                     Expanded(
                       child: Column(
@@ -196,6 +204,7 @@ class DesignPreview extends StatelessWidget {
     required this.design,
     this.choices = const DesignChoices(),
     this.width = 132,
+    this.style,
     super.key,
   });
 
@@ -207,6 +216,9 @@ class DesignPreview extends StatelessWidget {
 
   /// Largeur.
   final double width;
+
+  /// Mon apparence.
+  final PlayerStyle? style;
 
   static const _screen = Size(390, 800);
 
@@ -231,7 +243,7 @@ class DesignPreview extends StatelessWidget {
                     enabled: false,
                     child: RepaintBoundary(
                       child: TableBody(
-                        ui: designSample(),
+                        ui: designSample(style: style),
                         commands: TableCommands.none,
                         design: design,
                         choices: choices,

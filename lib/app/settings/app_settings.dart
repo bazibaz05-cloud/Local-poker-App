@@ -1,3 +1,4 @@
+import '../../network/protocol/player_style.dart';
 import 'table_design.dart';
 
 /// Réglages de l'appli, persistés sur le téléphone.
@@ -17,6 +18,7 @@ final class AppSettings {
     this.lastPassword = '',
     this.design = TableDesign.classique,
     this.designChoices = const DesignChoices(),
+    this.style,
   });
 
   /// Lit les réglages enregistrés (les valeurs absentes ou invalides
@@ -44,6 +46,10 @@ final class AppSettings {
         orElse: () => d.design,
       ),
       designChoices: DesignChoices.fromJson(json['designChoices']),
+      style: switch (json['style']) {
+        final Map<String, Object?> style => PlayerStyle.fromJson(style),
+        _ => null,
+      },
     );
   }
 
@@ -80,6 +86,10 @@ final class AppSettings {
   /// Réglages propres aux designs (couleurs, tapis…).
   final DesignChoices designChoices;
 
+  /// Mon personnage, mes cartes et mes jetons ; `null` tant que je n'ai rien
+  /// choisi.
+  final PlayerStyle? style;
+
   /// Copie modifiée.
   AppSettings copyWith({
     bool? soundOn,
@@ -93,6 +103,7 @@ final class AppSettings {
     String? lastPassword,
     TableDesign? design,
     DesignChoices? designChoices,
+    PlayerStyle? Function()? style,
   }) => AppSettings(
     soundOn: soundOn ?? this.soundOn,
     volume: volume ?? this.volume,
@@ -105,6 +116,7 @@ final class AppSettings {
     lastPassword: lastPassword ?? this.lastPassword,
     design: design ?? this.design,
     designChoices: designChoices ?? this.designChoices,
+    style: style == null ? this.style : style(),
   );
 
   /// Représentation JSON.
@@ -120,6 +132,7 @@ final class AppSettings {
     'lastPassword': lastPassword,
     'design': design.name,
     'designChoices': designChoices.toJson(),
+    'style': ?style?.toJson(),
   };
 
   @override
@@ -135,7 +148,8 @@ final class AppSettings {
       other.lastSsid == lastSsid &&
       other.lastPassword == lastPassword &&
       other.design == design &&
-      other.designChoices == designChoices;
+      other.designChoices == designChoices &&
+      other.style == style;
 
   @override
   int get hashCode => Object.hash(
@@ -150,5 +164,6 @@ final class AppSettings {
     lastPassword,
     design,
     designChoices,
+    style,
   );
 }

@@ -32,7 +32,15 @@ import 'table_ui.dart';
 
 /// Construit les données de la table depuis la session (fonction pure,
 /// testée) : vue du joueur s'il joue, sinon vue publique de l'hôte.
-TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
+///
+/// [myStyle] : mon apparence, montrée sans attendre l'hôte, qui peut aussi
+/// être trop ancien pour la connaître.
+TableUi? tableUiOf(
+  SessionState session,
+  ClientView? view,
+  HostView? host, {
+  PlayerStyle? myStyle,
+}) {
   final client = session.client;
   if (client != null && view != null && view.inGame) {
     return TableUi(
@@ -50,6 +58,7 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       connection: view.status,
       looking: view.looking,
       gestures: view.gestures,
+      styles: {...view.styles, ?view.playerId: ?myStyle},
       signals: view.signals,
     );
   }
@@ -63,6 +72,7 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       isHost: true,
       looking: host.looking,
       gestures: host.gestures,
+      styles: host.styles,
     );
   }
   return null;
@@ -91,7 +101,8 @@ class TableScreen extends ConsumerWidget {
         .watch(settingsProvider.select((s) => s.design))
         .allowed(beginnerDesigns: beginner);
     final choices = ref.watch(settingsProvider.select((s) => s.designChoices));
-    final ui = tableUiOf(session, view, host);
+    final style = ref.watch(settingsProvider.select((s) => s.style));
+    final ui = tableUiOf(session, view, host, myStyle: style);
     final controller = ref.read(sessionProvider.notifier);
     if (ui == null) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
@@ -636,6 +647,7 @@ class _MyArea extends StatelessWidget {
               folded: me?.status == SeatStatus.folded,
               haptics: haptics,
               onLook: onLook,
+              style: ui.styleOf(ui.mySeat),
             ),
           if (status.isNotEmpty)
             Padding(

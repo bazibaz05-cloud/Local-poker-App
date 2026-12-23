@@ -161,13 +161,20 @@ final class RoomScene {
         spot.x,
         spot.y,
         perColumn: 9,
+        style: s.poses[i].style,
       );
     }
     props.pile(g, props.chips(s.pot), plan.cx, plan.potY, perColumn: 6);
     _board(g, s, now);
     for (final i in [..._order, 0]) {
       final spot = plan.chairs[i].bet;
-      props.pile(g, props.chips(s.poses[i].bet), spot.x, spot.y);
+      props.pile(
+        g,
+        props.chips(s.poses[i].bet),
+        spot.x,
+        spot.y,
+        style: s.poses[i].style,
+      );
     }
     for (final i in _order) {
       if (s.poses[i].show != null) _shownCards(g, s, i, now);
@@ -265,7 +272,7 @@ final class RoomScene {
           shadow,
           () => g.rect(x + 1, mixNum(c.y + 3, plan.muck.y - 4, e), 13, 3, 0),
         )
-        ..image(props.backOf(13, px(10 + l * 8)), x, y);
+        ..image(props.backOf(13, px(10 + l * 8), pose.style), x, y);
       if (l > 0.3) g.rect(x, y - 1, 13, 1, Ink.paper);
     }
     if (l > 0.3 && pose.hole > 0) drawPeekingHands(g, plan, s, i);
@@ -307,7 +314,16 @@ final class RoomScene {
           mixNum(deck.y - 12, plan.boardY, e) -
           sin(a * pi) * 10 -
           (best ? s.glow * 4 : 0);
-      props.flip(g, c.card, x, y, w, h, ease(clip((c.t - 0.5) / 0.5)));
+      props.flip(
+        g,
+        c.card,
+        x,
+        y,
+        w,
+        h,
+        ease(clip((c.t - 0.5) / 0.5)),
+        s.poses[0].style,
+      );
       if (best) {
         drawGlow(g, x, y, w, h, bright: _bright(now));
       } else if (s.glow > 0) {
@@ -327,7 +343,16 @@ final class RoomScene {
     final y = c.y - px(26 * easeOut(q)) + 4;
     for (final (k, card) in pose.cards.take(2).indexed) {
       final x = px(x0 + k * step);
-      props.flip(g, card, x, y, 25, 34, ease(clip(q * 1.4 - 0.4 * k)));
+      props.flip(
+        g,
+        card,
+        x,
+        y,
+        25,
+        34,
+        ease(clip(q * 1.4 - 0.4 * k)),
+        pose.style,
+      );
       if (s.glow > 0 && q >= 1 && s.winning.contains(card)) {
         drawGlow(g, x, y, 25, 34, bright: _bright(now));
       }
@@ -399,6 +424,7 @@ final class RoomScene {
     required bool calm,
   }) {
     final port = plan.portrait;
+    hero.style = s.poses[0].style;
     hero.drawGlass(g, acts, now, calm: calm);
     final smoking = acts.puffing(now);
     if (!smoking) hero.drawAshtray(g, acts, now, calm: calm);
@@ -467,7 +493,11 @@ final class RoomScene {
       final z = mine ? e : 0.0;
       final w = px(mixNum(13, 34, z));
       final h = px(mixNum(10, 30, z));
-      g.image(props.backOf(w, h), x + 7 - w / 2, y + 5 - h / 2);
+      g.image(
+        props.backOf(w, h, s.poses[c.seat].style),
+        x + 7 - w / 2,
+        y + 5 - h / 2,
+      );
     }
     for (final c in s.flying) {
       final (ax, ay) = _at(c.from, c.fromIndex, c.fromCount);
@@ -476,11 +506,14 @@ final class RoomScene {
       final x = mixNum(ax, bx, e);
       final y = mixNum(ay, by, e);
       g.withAlpha(shadow, () => g.oval(x + 2, y, 6, 2.5, 0));
+      // Un jeton garde le motif de son joueur, à l'aller comme au retour.
+      final owner = c.from.$1 == ChipPlace.pot ? c.to.$2 : c.from.$2;
       props.chip(
         g,
         c.value,
         x,
         y - sin(c.t * pi) * c.lift,
+        style: s.poses[max(0, owner)].style,
         big: c.from.$1 == ChipPlace.held && c.t < 0.5,
       );
     }

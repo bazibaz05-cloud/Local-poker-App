@@ -24,6 +24,7 @@ final class ClientView {
     required this.reconnections,
     this.looking = const {},
     this.gestures = const {},
+    this.styles = const {},
     this.signals = false,
   });
 
@@ -48,6 +49,7 @@ final class ClientView {
       reconnections: client.reconnections,
       looking: m.looking,
       gestures: m.gestures,
+      styles: m.styles,
       signals: client.signals,
     );
   }
@@ -102,6 +104,9 @@ final class ClientView {
 
   /// Dernier geste de chaque siège.
   final Map<int, SeatGesture> gestures;
+
+  /// Apparence choisie par chaque joueur, par identifiant.
+  final Map<String, PlayerStyle> styles;
 
   /// L'hôte comprend les regards et les cartes montrées par choix.
   final bool signals;

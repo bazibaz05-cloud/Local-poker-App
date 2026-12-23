@@ -69,6 +69,9 @@ enum MessageType {
   /// Geste d'un joueur, pour toute la table.
   gestured('GESTURED', MessageDirection.toClient),
 
+  /// Le joueur choisit son personnage, ses cartes et ses jetons.
+  setStyle('SET_STYLE', MessageDirection.toHost),
+
   /// Battement de cœur du client.
   ping('PING', MessageDirection.toHost),
 

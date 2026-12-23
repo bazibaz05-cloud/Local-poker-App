@@ -98,11 +98,24 @@ class HomeScreen extends ConsumerWidget {
                   onPressed: () => Navigator.pushNamed(context, Routes.design),
                 ),
                 const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.settings),
-                  label: const Text(Textes.settings),
-                  onPressed: () =>
-                      Navigator.pushNamed(context, Routes.settings),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _SmallButton(
+                        icon: Icons.face,
+                        label: Textes.styleTitle,
+                        route: Routes.style,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: _SmallButton(
+                        icon: Icons.settings,
+                        label: Textes.settings,
+                        route: Routes.settings,
+                      ),
+                    ),
+                  ],
                 ),
                 if (showDemo) ...[
                   const SizedBox(height: 28),
@@ -154,6 +167,29 @@ class HomeScreen extends ConsumerWidget {
     );
     unawaited(Navigator.pushNamed(context, Routes.session));
   }
+}
+
+/// Bouton d'une demi-largeur qui ouvre un écran.
+class _SmallButton extends StatelessWidget {
+  const _SmallButton({
+    required this.icon,
+    required this.label,
+    required this.route,
+  });
+
+  final IconData icon;
+  final String label;
+  final String route;
+
+  @override
+  Widget build(BuildContext context) => OutlinedButton.icon(
+    icon: Icon(icon),
+    label: FittedBox(fit: BoxFit.scaleDown, child: Text(label)),
+    style: OutlinedButton.styleFrom(
+      padding: const EdgeInsets.symmetric(horizontal: 10),
+    ),
+    onPressed: () => Navigator.pushNamed(context, route),
+  );
 }
 
 class _Logo extends StatelessWidget {

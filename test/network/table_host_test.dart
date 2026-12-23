@@ -377,6 +377,42 @@ void main() {
       expect(old.of(MessageType.looking), isEmpty);
     });
 
+    test('apparence : vue par tous, gardée au retour, inconnu ignoré', () {
+      final h = _headsUp();
+      final bob = h.links['Bob']!;
+      final style = const PlayerStyle()
+          .withChoice(StylePart.hat, 5)
+          .withChoice(StylePart.back, 6);
+      PlayerStyle? seenByBob() =>
+          LobbyStatePayload.fromJson(bob.last(MessageType.lobbyState)!).players
+              .firstWhere((p) => p.pseudo == 'Alice')
+              .style;
+      expect(seenByBob(), isNull);
+      final wire = SetStylePayload(style: style).toJson();
+      h.send('Alice', MessageType.setStyle, wire);
+      expect(seenByBob(), style);
+      // Le même choix n'est pas rediffusé.
+      final count = bob.of(MessageType.lobbyState).length;
+      h.send('Alice', MessageType.setStyle, wire);
+      expect(bob.of(MessageType.lobbyState), hasLength(count));
+      h.reconnect('Alice');
+      expect(seenByBob(), style);
+      // Choix d'une version plus récente : ignorés, sans erreur.
+      h.send('Alice', MessageType.setStyle, {
+        'style': {
+          'hat': 99,
+          'moustache': 1,
+          'skin': -2,
+          'hair': 'x',
+          'chip': 2,
+        },
+      });
+      expect(seenByBob(), const PlayerStyle().withChoice(StylePart.chip, 2));
+      h.send('Alice', MessageType.setStyle);
+      expect(seenByBob(), isNull);
+      expect(h.links['Alice']!.errors, isEmpty);
+    });
+
     test('gestes : vus par toute la table, sans pouvoir la submerger', () {
       final h = _headsUp();
       final alice = h.links['Alice']!;

@@ -7,6 +7,7 @@ import '../../app/format.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
+import '../style/style_tile.dart';
 import 'cards/playing_card.dart';
 import 'gesture_watch.dart';
 import 'timer_ring.dart';
@@ -82,6 +83,7 @@ class SeatTile extends StatelessWidget {
     this.reducedMotion = false,
     this.looking = false,
     this.gesture,
+    this.style,
     super.key,
   });
 
@@ -102,6 +104,9 @@ class SeatTile extends StatelessWidget {
 
   /// Geste en cours, écrit à la place de la dernière action.
   final TableGesture? gesture;
+
+  /// Apparence choisie par le joueur.
+  final PlayerStyle? style;
 
   /// Badges de position.
   final List<SeatBadge> badges;
@@ -131,14 +136,12 @@ class SeatTile extends StatelessWidget {
       _ => seatStatusText(seat, shown: shown, won: won),
     };
     final theme = Theme.of(context);
-    final avatar = CircleAvatar(
+    final avatar = PlayerBadge(
       radius: 22,
-      backgroundColor: isMe ? AppColors.gold : AppColors.feltLight,
-      foregroundColor: isMe ? Colors.black : AppColors.text,
-      child: Text(
-        initialsOf(seat.pseudo),
-        style: const TextStyle(fontWeight: FontWeight.bold),
-      ),
+      background: isMe ? AppColors.gold : AppColors.feltLight,
+      foreground: isMe ? Colors.black : AppColors.text,
+      style: style,
+      fallback: initialsOf(seat.pseudo),
     );
     final t = timer;
     Widget ringed = t == null
@@ -213,7 +216,10 @@ class SeatTile extends StatelessWidget {
                   alignment: Alignment.center,
                   children: [
                     if (showCards && seat.hasCards && !isMe)
-                      Positioned(top: 0, child: _MiniCards(cards: cards)),
+                      Positioned(
+                        top: 0,
+                        child: _MiniCards(cards: cards, style: style),
+                      ),
                     ringed,
                     if (badges.isNotEmpty)
                       Positioned(
@@ -360,9 +366,10 @@ class _AllInHaloState extends State<AllInHalo>
 }
 
 class _MiniCards extends StatelessWidget {
-  const _MiniCards({required this.cards});
+  const _MiniCards({required this.cards, required this.style});
 
   final List<Card>? cards;
+  final PlayerStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -391,13 +398,13 @@ class _MiniCards extends StatelessWidget {
           children: [
             Transform.rotate(
               angle: -0.15,
-              child: const PlayingCardView(width: width),
+              child: PlayingCardView(width: width, style: style),
             ),
             Positioned(
               left: width * 0.5,
               child: Transform.rotate(
                 angle: 0.12,
-                child: const PlayingCardView(width: width),
+                child: PlayingCardView(width: width, style: style),
               ),
             ),
           ],

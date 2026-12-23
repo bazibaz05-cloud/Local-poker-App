@@ -2,6 +2,8 @@ import 'dart:math';
 
 import 'package:poker_engine/poker_engine.dart';
 
+import '../../../../network/protocol/player_style.dart';
+import '../../../style/style_art.dart';
 import '../design_widgets.dart' show rankLabel;
 import 'raster.dart';
 
@@ -56,15 +58,8 @@ List<List<bool>> _bigSuitMask(Suit s) =>
 
 /// Cartes et jetons, dessinés une fois puis recopiés.
 final class Props {
-  /// Crée les accessoires, au dos de couleur [back].
-  Props({
-    required this.back,
-    required this.fourColors,
-    required this.denominations,
-  });
-
-  /// Couleur du dos.
-  final int back;
+  /// Crée les accessoires.
+  Props({required this.fourColors, required this.denominations});
 
   /// Cartes à quatre couleurs.
   final bool fourColors;
@@ -112,38 +107,33 @@ final class Props {
     }
   });
 
-  /// Dos d'une carte.
-  Raster backOf(int w, int h) => _cache.putIfAbsent(
-    ('dos', w, h),
-    () => Raster.draw(w, h, (g) {
-      g
-        ..rect(1, 0, w - 2, h, Ink.paper)
-        ..rect(0, 1, w, h - 2, Ink.paper)
-        ..rect(2, 2, w - 4, h - 4, back);
-      final light = lighter(back, 0.35);
-      for (var y = 2; y < h - 2; y++) {
-        for (var x = 2; x < w - 2; x++) {
-          if ((x + y) % 6 == 0 || (x - y) % 6 == 0) g.rect(x, y, 1, 1, light);
-        }
-      }
-      if (w > 18) {
-        g
-          ..oval(w / 2, h / 2, 5, 5, Ink.paper)
-          ..oval(w / 2, h / 2, 3, 3, back);
-      }
-      g.rect(1, h - 1, w - 2, 1, 0xC9B48F);
-    }),
-  );
+  /// Dos d'une carte de [style].
+  Raster backOf(int w, int h, PlayerStyle style) => _cache.putIfAbsent((
+    'dos',
+    w,
+    h,
+    style[StylePart.back],
+    style[StylePart.backColor],
+  ), () => Raster.draw(w, h, (g) => drawCardBack(g, style)));
 
-  /// Carte qui se retourne : [t] 0 de dos, 1 de face.
-  void flip(Raster g, Card card, num x, num y, int w, int h, double t) {
+  /// Carte qui se retourne : [t] 0 de dos, 1 de face ; [style] : son dos.
+  void flip(
+    Raster g,
+    Card card,
+    num x,
+    num y,
+    int w,
+    int h,
+    double t,
+    PlayerStyle style,
+  ) {
     final shown = max(1, px(w * cos(t * pi).abs()));
     final up = sin(t * pi) * 8;
     final left = x + (w - shown) / 2;
     g
       ..withAlpha(shadow, () => g.rect(left + 2, y + h - 1, shown, 3, 0))
       ..image(
-        t < 0.5 ? backOf(w, h) : face(card, w, h),
+        t < 0.5 ? backOf(w, h, style) : face(card, w, h),
         left,
         y - up,
         w: shown,
@@ -198,31 +188,23 @@ final class Props {
     return (out..addAll(chips(left, most: 34)))..sort((a, b) => b - a);
   }
 
-  /// Un jeton posé en ([x], [y]) ; [big] : au premier plan.
-  void chip(Raster g, int value, num x, num y, {bool big = false}) {
-    final w = big ? 16 : 12;
-    final h = big ? 8 : 6;
-    final t = big ? 3 : 2;
+  /// Un jeton de [style] posé en ([x], [y]) ; [big] : au premier plan.
+  void chip(
+    Raster g,
+    int value,
+    num x,
+    num y, {
+    bool big = false,
+    PlayerStyle style = const PlayerStyle(),
+  }) {
     final sprite = _cache.putIfAbsent(
-      ('jeton', value, big),
-      () => Raster.draw(w, h + t, (g) {
-        final (c, mark) = _chipColor(value);
-        g
-          ..oval(w / 2, h / 2 + t, w / 2, h / 2, darker(c, 0.45))
-          ..rect(0, h / 2, w, t, darker(c));
-        for (var i = 1; i < w; i += big ? 5 : 4) {
-          g.rect(i, h / 2 + 1, big ? 2 : 1, t + 1, mark);
-        }
-        g
-          ..oval(w / 2, h / 2, w / 2, h / 2, c)
-          ..rect(w / 2 - 1, 0, 2, 1, mark)
-          ..rect(w / 2 - 1, h - 1, 2, 1, mark)
-          ..rect(0, h / 2 - 1, 2, 2, mark)
-          ..rect(w - 2, h / 2 - 1, 2, 2, mark)
-          ..oval(w / 2, h / 2, w / 2 - 3, h / 2 - 1.6, lighter(c, 0.22));
-      }),
+      ('jeton', value, big, style[StylePart.chip], style[StylePart.chipColor]),
+      () {
+        final (color, mark) = _chipColor(value);
+        return drawChip(style, color: color, mark: mark, big: big);
+      },
     );
-    g.image(sprite, px(x - w / 2), px(y - h - t));
+    g.image(sprite, px(x - sprite.width / 2), px(y - sprite.height));
   }
 
   /// Place du jeton [i] dans un tas de [n], par rapport à son centre ;
@@ -246,8 +228,15 @@ final class Props {
     );
   }
 
-  /// Tas de jetons centré en [x], posé en [y].
-  void pile(Raster g, List<int> values, num x, num y, {int perColumn = 8}) {
+  /// Tas de jetons de [style], centré en [x], posé en [y].
+  void pile(
+    Raster g,
+    List<int> values,
+    num x,
+    num y, {
+    int perColumn = 8,
+    PlayerStyle style = const PlayerStyle(),
+  }) {
     final n = values.length;
     final slots = [
       for (var i = 0; i < n; i++) (values[i], slot(i, n, perColumn: perColumn)),
@@ -259,7 +248,7 @@ final class Props {
     });
     for (final row in [0, 1]) {
       for (final (v, s) in slots) {
-        if (s.row == row) chip(g, v, x + s.x, y + s.y);
+        if (s.row == row) chip(g, v, x + s.x, y + s.y, style: style);
       }
     }
   }

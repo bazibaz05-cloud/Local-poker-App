@@ -216,7 +216,7 @@ refusé.
 | `HELLO` | H → C, clair | `minV`, `maxV`, `tableId`, `hostPubKey` |
 | `JOIN` | C → H | `pseudo` (1 à 12 caractères), `appVersion`, `signals`, `gestures` |
 | `RECONNECT` | C → H | `playerToken`, `lastStateVersion`, `signals`, `gestures` |
-| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals`, `gestures` |
+| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals`, `gestures`, `styles` |
 | `LOBBY_STATE` | H → tous | `phase`, `players[]`, `maxPlayers`, `config`, `canStart`, `hostPlays` |
 | `START_GAME` | H → tous | `gameNumber`, `config`, `seats[]` |
 | `DEAL_PRIVATE` | H → 1 joueur | `handNumber`, `cards` (2 cartes) |
@@ -232,6 +232,7 @@ refusé.
 | `SHOW_HAND` **(ajout)** | C → H | `handNumber` : je montre mes cartes après la main (§5.11) |
 | `GESTURE` **(ajout)** | C → H | `gesture` : je fais un geste (§5.12) |
 | `GESTURED` **(ajout)** | H → tous | `seat`, `gesture` : geste d'un joueur (§5.12) |
+| `SET_STYLE` **(ajout)** | C → H | `style` : mon personnage, mes cartes et mes jetons (§5.13) |
 | `LEAVE` | C → H | vide : départ volontaire |
 | `PING` | C → H | `t0` (heure locale du client) |
 | `PONG` | H → C | `t0`, `hostTime` |
@@ -257,7 +258,7 @@ refusé.
 
 ```json
 { "playerId":"p1", "playerToken":"<base64url, 16 octets>", "reconnected":false,
-  "config":{ … }, "hostTime":123456, "signals":true, "gestures":true }
+  "config":{ … }, "hostTime":123456, "signals":true, "gestures":true, "styles":true }
 ```
 
 - `playerId` : `p1`, `p2`, … dans l'ordre d'arrivée, jamais réutilisé dans une table.
@@ -267,6 +268,7 @@ refusé.
   dit que le client comprend `LOOKING`. Il vaut faux s'il est absent (versions 1.0 et 1.1) : ces
   messages ne sont alors pas envoyés, et les deux versions jouent ensemble.
 - `gestures` : même principe, pour `GESTURE` et `GESTURED`.
+- `styles` : cet hôte comprend `SET_STYLE`.
 - `config` : configuration de la table. `beginnerDesigns` (vrai s'il est absent) dit si les designs
   Débutant et Débutant light sont permis ; chaque appli applique ce choix à son écran :
 
@@ -289,6 +291,7 @@ refusé.
 - `phase` : `lobby` (salon), `playing` (partie en cours) ou `over` (partie terminée, une
   nouvelle peut être lancée).
 - `host` : ce joueur est le téléphone hôte (s'il joue).
+- `style` : apparence choisie par le joueur (§5.13), absente s'il n'a rien choisi.
 - `canStart` : au moins 2 joueurs et pas de partie en cours.
 - Les joueurs partis en cours de partie n'y figurent plus.
 
@@ -393,6 +396,18 @@ Gestes du design réaliste, sans effet sur le jeu : `thumb`, `wave`, `drum`, `ch
   partie, au plus un toutes les 1,2 s. Un geste inconnu ou trop rapproché est ignoré sans erreur.
 - `GESTURED { "seat":2, "gesture":"smoke" }` : envoyé à tous, auteur compris. Rien n'est renvoyé à
   une reconnexion : un geste manqué est perdu.
+
+### 5.13 `SET_STYLE` **(ajout)**
+
+Apparence d'un joueur, sans effet sur le jeu. `SET_STYLE { "style":{ "hat":3, "back":6 } }` : le
+client l'envoie après `JOIN_ACK`, puis à chaque changement, si l'hôte a annoncé `styles`. L'hôte la
+garde et la rediffuse dans `LOBBY_STATE`, y compris pendant la partie. Sans champ `style`, le joueur
+reprend l'apparence de son siège.
+
+- Clés : `skin`, `hair`, `hairColor`, `beard`, `accessory`, `hat`, `outfit`, `outfitColor`, `back`,
+  `backColor`, `chip`, `chipColor` (`StylePart`, `lib/network/protocol/player_style.dart`).
+- Chaque valeur est le rang d'un choix. Un choix absent, inconnu ou hors limites vaut 0 : une version
+  plus récente peut en ajouter à la fin sans gêner les anciennes.
 
 ## 6. Instantané `TABLE_STATE` et événements
 

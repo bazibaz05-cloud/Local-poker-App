@@ -153,7 +153,9 @@ final class SceneDirector {
     for (final (i, seatNumber) in order.indexed) {
       final pose = s.poses[i];
       final seat = _model.ui.seat(seatNumber);
-      pose.look = max(0, i - 1);
+      pose.style = i == 0
+          ? _model.ui.styleOf(seatNumber) ?? const PlayerStyle()
+          : _model.ui.personOf(seatNumber);
       if (seat == null) {
         pose
           ..gone = i > 0
