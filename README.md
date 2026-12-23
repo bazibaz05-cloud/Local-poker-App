@@ -132,7 +132,7 @@ Sur un PC avec Visual Studio (charge « Développement Desktop en C++ ») :
 
 ```sh
 flutter build windows --release   # build/windows/x64/runner/Release/
-flutter test integration_test/windows_test.dart -d windows
+flutter test integration_test/desktop_test.dart -d windows
 ```
 
 Différences avec le téléphone : pas de lecture de QR code (on saisit l'adresse et le code de
@@ -140,15 +140,30 @@ vérification affichés chez l'hôte) et pas de point d'accès créé par l'appl
 activer le « Point d'accès sans fil mobile » de Windows, y connecter les téléphones, puis choisir
 l'adresse 192.168.137.1.
 
-### Linux (développement uniquement)
+### Linux
 
-Le dossier `linux/` sert à lancer la partie de démonstration, les captures d'écran et le test
-d'intégration sans téléphone. Ce n'est pas une cible de jeu : les canaux natifs (point d'accès,
-Wi-Fi) n'y existent pas.
+Mêmes possibilités que sous Windows : le PC peut héberger la table ou en rejoindre une. L'appli
+est livrée en un seul fichier, `Poker_Local-x86_64.AppImage`, sans installation. Il faut un PC
+64 bits avec un bureau et GTK 3, sur Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent (glibc
+2.35). Les lecteurs de sons (GStreamer) sont dans le fichier. Si l'appli s'arrête avec
+« libGLESv2.so.2 », installer `libgles2` (Debian, Ubuntu) ou `libglvnd-gles` (Fedora).
 
 ```sh
-flutter run -d linux
+chmod +x Poker_Local-x86_64.AppImage   # ou Propriétés > Autoriser l'exécution
+./Poker_Local-x86_64.AppImage
 ```
+
+Si un pare-feu est actif, ouvrir les ports TCP 8765 à 8770 pour héberger une table
+(`sudo ufw allow 8765:8770/tcp` sur Ubuntu).
+
+Pour refaire le fichier, avec Docker et sur n'importe quelle distribution :
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 linux/packaging/build.sh
+```
+
+Le workflow [`linux.yml`](.github/workflows/linux.yml) fait de même sur GitHub, après les tests.
+Pour le développement : `flutter run -d linux`.
 
 ## Utilisation
 

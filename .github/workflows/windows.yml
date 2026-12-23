@@ -55,7 +55,7 @@ jobs:
 
       - name: Essais dans l'appli Windows
         run: |
-          flutter test integration_test/windows_test.dart -d windows
+          flutter test integration_test/desktop_test.dart -d windows
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           flutter test integration_test/demo_test.dart -d windows
 

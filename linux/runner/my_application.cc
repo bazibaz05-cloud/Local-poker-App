@@ -7,6 +7,10 @@
 struct _MyApplication {
   GtkApplication parent_instance;
   char** dart_entrypoint_arguments;
+
+  // Channel `poker_local/device`: keeps the screen on during a game.
+  FlMethodChannel* device_channel;
+  guint inhibit_cookie;
 };
 
 G_DEFINE_TYPE(MyApplication, my_application, GTK_TYPE_APPLICATION)
@@ -16,13 +20,66 @@ static void first_frame_cb(MyApplication* self, FlView* view) {
   gtk_widget_show(gtk_widget_get_toplevel(GTK_WIDGET(view)));
 }
 
+static void set_keep_screen_on(MyApplication* self, gboolean on) {
+  GtkApplication* application = GTK_APPLICATION(self);
+  if (on && self->inhibit_cookie == 0) {
+    self->inhibit_cookie = gtk_application_inhibit(
+        application, gtk_application_get_active_window(application),
+        GTK_APPLICATION_INHIBIT_IDLE, "Partie de poker en cours");
+  } else if (!on && self->inhibit_cookie != 0) {
+    gtk_application_uninhibit(application, self->inhibit_cookie);
+    self->inhibit_cookie = 0;
+  }
+}
+
+static void device_method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
+                                  gpointer user_data) {
+  g_autoptr(FlMethodResponse) response = nullptr;
+  if (g_strcmp0(fl_method_call_get_name(call), "keepScreenOn") == 0) {
+    FlValue* on = fl_method_call_get_args(call);
+    set_keep_screen_on(MY_APPLICATION(user_data),
+                       fl_value_get_type(on) == FL_VALUE_TYPE_BOOL &&
+                           fl_value_get_bool(on));
+    response = FL_METHOD_RESPONSE(fl_method_success_response_new(nullptr));
+  } else {
+    response = FL_METHOD_RESPONSE(fl_method_not_implemented_response_new());
+  }
+  g_autoptr(GError) error = nullptr;
+  if (!fl_method_call_respond(call, response, &error)) {
+    g_warning("Failed to respond: %s", error->message);
+  }
+}
+
+// Default size, reduced on screens that are too small for it.
+static void set_window_size(GtkWindow* window) {
+  // Smallest size at which every table design stays usable.
+  GdkGeometry geometry = {};
+  geometry.min_width = 420;
+  geometry.min_height = 600;
+  gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
+
+  gint width = 1280;
+  gint height = 800;
+  GdkDisplay* display = gdk_display_get_default();
+  GdkMonitor* monitor = gdk_display_get_primary_monitor(display);
+  if (monitor == nullptr) monitor = gdk_display_get_monitor(display, 0);
+  if (monitor != nullptr) {
+    GdkRectangle area;
+    gdk_monitor_get_workarea(monitor, &area);
+    width = MIN(width, area.width);
+    height = MIN(height, area.height);
+  }
+  gtk_window_set_default_size(window, width, height);
+  gtk_window_set_position(window, GTK_WIN_POS_CENTER);
+}
+
 // Implements GApplication::activate.
 static void my_application_activate(GApplication* application) {
   MyApplication* self = MY_APPLICATION(application);
 
   GtkWindow* window =
       GTK_WINDOW(gtk_application_window_new(GTK_APPLICATION(application)));
-  gtk_window_set_default_size(window, 1280, 720);
+  set_window_size(window);
 
   // If you want to use a header bar, uncomment the following lines.
   // Header bars are commonly used in GNOME based desktop environments and
@@ -33,7 +90,7 @@ static void my_application_activate(GApplication* application) {
   // gtk_header_bar_set_show_close_button(header_bar, TRUE);
   // gtk_window_set_titlebar(window, GTK_WIDGET(header_bar));
 
-  gtk_window_set_title(window, "poker_local");
+  gtk_window_set_title(window, "Poker Local");
 
   g_autoptr(FlDartProject) project = fl_dart_project_new();
   fl_dart_project_set_dart_entrypoint_arguments(
@@ -55,6 +112,13 @@ static void my_application_activate(GApplication* application) {
   gtk_widget_realize(GTK_WIDGET(view));
 
   fl_register_plugins(FL_PLUGIN_REGISTRY(view));
+
+  g_autoptr(FlStandardMethodCodec) codec = fl_standard_method_codec_new();
+  self->device_channel = fl_method_channel_new(
+      fl_engine_get_binary_messenger(fl_view_get_engine(view)),
+      "poker_local/device", FL_METHOD_CODEC(codec));
+  fl_method_channel_set_method_call_handler(
+      self->device_channel, device_method_call_cb, self, nullptr);
 
   gtk_widget_grab_focus(GTK_WIDGET(view));
 }
@@ -102,6 +166,7 @@ static void my_application_shutdown(GApplication* application) {
 static void my_application_dispose(GObject* object) {
   MyApplication* self = MY_APPLICATION(object);
   g_clear_pointer(&self->dart_entrypoint_arguments, g_strfreev);
+  g_clear_object(&self->device_channel);
   G_OBJECT_CLASS(my_application_parent_class)->dispose(object);
 }
 

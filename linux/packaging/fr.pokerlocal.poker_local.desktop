@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Poker Local
+Comment=Texas Hold'em entre amis, sur le réseau local
+Exec=poker_local
+Icon=poker_local
+Categories=Game;CardGame;
+StartupWMClass=fr.pokerlocal.poker_local
+Terminal=false

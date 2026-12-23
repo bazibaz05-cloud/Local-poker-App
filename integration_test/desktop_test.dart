@@ -1,7 +1,7 @@
-// Ce que seul un vrai Windows vérifie : canal natif, réglages, et une
+// Ce que seul un vrai ordinateur (Windows ou Linux) vérifie : canal natif, réglages, et une
 // table hébergée sur le PC, rejointe par son adresse sur le réseau local.
 //
-//   flutter test integration_test/windows_test.dart -d windows
+//   flutter test integration_test/desktop_test.dart -d windows
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -25,9 +25,9 @@ void main() {
 
   testWidgets('réglages enregistrés sur le PC', (tester) async {
     final store = await PrefsStore.open();
-    await store.write('essai_windows', 'oui');
-    expect(store.read('essai_windows'), 'oui');
-    await store.remove('essai_windows');
+    await store.write('essai_ordinateur', 'oui');
+    expect(store.read('essai_ordinateur'), 'oui');
+    await store.remove('essai_ordinateur');
   });
 
   testWidgets('table du PC rejointe par le réseau local', (tester) async {
