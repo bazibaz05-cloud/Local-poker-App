@@ -19,6 +19,9 @@ final class TableUi {
     this.gameOver,
     this.isHost = false,
     this.connection = ConnectionStatus.connected,
+    this.looking = const {},
+    this.gestures = const {},
+    this.signals = false,
   });
 
   /// Dernier instantané.
@@ -56,6 +59,15 @@ final class TableUi {
 
   /// État de la connexion du joueur.
   final ConnectionStatus connection;
+
+  /// Sièges des joueurs qui regardent leurs cartes.
+  final Set<int> looking;
+
+  /// Dernier geste de chaque siège.
+  final Map<int, SeatGesture> gestures;
+
+  /// L'hôte comprend les regards et les cartes montrées par choix.
+  final bool signals;
 
   /// Vrai pour l'hôte qui ne joue pas.
   bool get spectator => mySeat == null;
@@ -97,6 +109,17 @@ final class TableUi {
     if (table.turn?.seat != r.seat) return null;
     return r;
   }
+
+  /// Je peux encore choisir de montrer mes cartes de la main terminée.
+  bool get canShowCards =>
+      signals &&
+      table.phase == WirePhase.complete &&
+      !table.isOver &&
+      connection == ConnectionStatus.connected &&
+      myCards != null &&
+      me != null &&
+      me!.status != SeatStatus.folded &&
+      me!.cards == null;
 
   /// Mains montrées à l'abattage, par siège.
   Map<int, ShownHand> get shownHands => {

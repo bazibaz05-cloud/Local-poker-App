@@ -22,6 +22,9 @@ final class ClientView {
     required this.gameOver,
     required this.lastError,
     required this.reconnections,
+    this.looking = const {},
+    this.gestures = const {},
+    this.signals = false,
   });
 
   /// Vue tirée de l'état actuel de [client].
@@ -43,6 +46,9 @@ final class ClientView {
       gameOver: m.gameOver,
       lastError: m.lastError,
       reconnections: client.reconnections,
+      looking: m.looking,
+      gestures: m.gestures,
+      signals: client.signals,
     );
   }
 
@@ -90,6 +96,15 @@ final class ClientView {
 
   /// Nombre de reconnexions réussies.
   final int reconnections;
+
+  /// Sièges des joueurs qui regardent leurs cartes.
+  final Set<int> looking;
+
+  /// Dernier geste de chaque siège.
+  final Map<int, SeatGesture> gestures;
+
+  /// L'hôte comprend les regards et les cartes montrées par choix.
+  final bool signals;
 
   /// Mon siège, si je suis assis.
   int? get mySeat {

@@ -205,6 +205,10 @@ abstract final class Textes {
   static const vibrations = 'Vibrations';
   static const reducedMotion = 'Animations réduites';
   static const reducedMotionHint = 'Moins de mouvement à l’écran';
+  static const tryOutSound = 'Essayer le son';
+  static const muteWithRinger = 'Suivre le mode silencieux';
+  static const muteWithRingerHint =
+      'Coupe les sons du jeu quand le téléphone est en silencieux ou en vibreur.';
   static const allSoundsHere = 'Tous les sons sur ce téléphone';
   static const allSoundsHereHint =
       'Sinon, chaque téléphone ne joue que ses propres sons, et l’hôte les '
@@ -213,4 +217,145 @@ abstract final class Textes {
   static const aboutText =
       'Poker Local fonctionne uniquement en réseau local, sans Internet ni '
       'serveur. Les jetons sont fictifs : aucune mise d’argent réel.';
+
+  // Designs de la table
+
+  /// Titre du choix du design.
+  static const designTitle = 'Design de la table';
+
+  /// Bouton du choix du design.
+  static const chooseDesign = 'Changer de design';
+
+  /// Menu du design réaliste.
+  static const gestures = 'Gestes et objets';
+
+  /// Ferme un panneau.
+  static const close = 'Fermer';
+
+  /// Explication du choix du design.
+  static const designHint =
+      'Votre choix ne change que votre téléphone : chacun peut avoir le sien '
+      'à la même table.';
+
+  /// Bouton qui choisit un design.
+  static const useDesign = 'Choisir';
+
+  /// Design en cours.
+  static const designInUse = 'Choisi';
+
+  /// Design interdit par l'hôte.
+  static const designBlocked = 'Désactivé par l’hôte de cette table';
+
+  /// Réglage de l'hôte.
+  static const beginnerDesigns = 'Autoriser les designs débutant';
+
+  /// Explication de [beginnerDesigns].
+  static const beginnerDesignsHint =
+      'Débutant affiche les chances de gagner, Débutant light donne des '
+      'indices. Sans cette option, personne ne peut les utiliser à cette '
+      'table.';
+
+  /// Nom court de [beginnerDesigns], dans le salon.
+  static const beginnerDesignsShort = 'Designs débutant';
+
+  /// Nom et description de chaque design.
+  static const designClassic = 'Classique';
+
+  /// Voir [designClassic].
+  static const designClassicHint = 'La table verte vue de dessus.';
+
+  /// Voir [designClassic].
+  static const designMinimal = 'Minimaliste';
+
+  /// Voir [designClassic].
+  static const designMinimalHint = 'L’essentiel pour suivre la partie.';
+
+  /// Voir [designClassic].
+  static const designConsole = 'Console de poche';
+
+  /// Voir [designClassic].
+  static const designConsoleHint = 'Le minimaliste en pixel art, en couleurs.';
+
+  /// Voir [designClassic].
+  static const designBeginner = 'Débutant';
+
+  /// Voir [designClassic].
+  static const designBeginnerHint =
+      'Vos chances de gagner et les combinaisons possibles.';
+
+  /// Voir [designClassic].
+  static const designLight = 'Débutant light';
+
+  /// Voir [designClassic].
+  static const designLightHint =
+      'Combos allumés, aide-mémoire et intuition de Pif, sans chiffres.';
+
+  /// Voir [designClassic].
+  static const designRealistic = 'Réaliste';
+
+  /// Voir [designClassic].
+  static const designRealisticHint = 'Un saloon en pixel art, vu par vos yeux.';
+
+  /// Réglages des designs.
+  static const optionColors = 'Couleurs';
+
+  /// Voir [optionColors].
+  static const optionPalette = 'Palette';
+
+  /// Voir [optionColors].
+  static const optionOdds = 'Affichage des chances';
+
+  /// Voir [optionColors].
+  static const optionDraws = 'Signaler les tirages';
+
+  /// Voir [optionColors].
+  static const optionAmounts = 'Montants';
+
+  /// Voir [optionColors].
+  static const optionSuits = 'Cartes';
+
+  /// Voir [optionColors].
+  static const optionFelt = 'Tapis';
+
+  /// Voir [optionColors].
+  static const optionCardBack = 'Dos des cartes';
+
+  /// Voir [optionColors].
+  static const optionMood = 'Ambiance';
+
+  /// Voir [optionColors].
+  static const optionMusic = 'Musique des créatures';
+
+  /// Voir [optionColors].
+  static const optionWhisky = 'Effets du whisky';
+
+  /// Choix « non » (par défaut) ou « oui ».
+  static const noYes = ['Non', 'Oui'];
+
+  /// Choix « oui » (par défaut) ou « non ».
+  static const yesNo = ['Oui', 'Non'];
+
+  // Montrer ses cartes
+
+  /// Montre mes cartes après la main.
+  static const showCards = 'Montrer';
+
+  /// Garde mes cartes cachées.
+  static const keepHidden = 'Garder cachées';
+
+  /// Question posée entre deux mains.
+  static const showCardsAsk = 'Montrer vos cartes ?';
+
+  /// Même question, avec le temps restant.
+  static String showCardsAskIn(int seconds) =>
+      'Montrer vos cartes ? $seconds s';
+
+  /// Un joueur regarde ses cartes.
+  static const looksAtCards = 'regarde ses cartes';
+
+  /// Mes cartes ont été montrées.
+  static const cardsShown = 'Cartes montrées';
+
+  /// Des cartes sont restées cachées à l'abattage.
+  static const cardsHidden = 'Cartes cachées';
 }

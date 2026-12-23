@@ -55,6 +55,13 @@ final class ClientTableModel {
   /// Classement final.
   GameOverPayload? gameOver;
 
+  /// Derniers regards signalés par l'hôte.
+  LookingPayload? lookingState;
+
+  /// Dernier geste de chaque siège.
+  Map<int, SeatGesture> gestures = const {};
+  int _gestureCount = 0;
+
   /// Dernière erreur reçue.
   ErrorPayload? lastError;
 
@@ -84,6 +91,12 @@ final class ClientTableModel {
     return h.cards;
   }
 
+  /// Sièges des joueurs qui regardent leurs cartes en ce moment.
+  Set<int> get looking {
+    final l = lookingState;
+    return l != null && l.handNumber == table?.handNumber ? l.seats : const {};
+  }
+
   /// Applique un message de l'hôte. Renvoie `null` pour les messages qui ne
   /// touchent pas le modèle (`PONG`…). Lève une [FormatException] si le
   /// contenu est invalide.
@@ -109,6 +122,8 @@ final class ClientTableModel {
           showdown = null;
           handResult = null;
           gameOver = null;
+          lookingState = null;
+          gestures = const {};
         }
         game = start;
         return ModelChange(message.type, start);
@@ -142,6 +157,19 @@ final class ClientTableModel {
         final r = HandResultPayload.fromJson(json);
         handResult = r;
         return ModelChange(message.type, r);
+      case MessageType.looking:
+        final l = LookingPayload.fromJson(json);
+        lookingState = l;
+        return ModelChange(message.type, l);
+      case MessageType.gestured:
+        final g = GesturedPayload.fromJson(json);
+        final gesture = g.gesture;
+        if (gesture == null) return null;
+        gestures = {
+          ...gestures,
+          g.seat: (gesture: gesture, serial: ++_gestureCount),
+        };
+        return ModelChange(message.type, g);
       case MessageType.gameOver:
         final over = GameOverPayload.fromJson(json);
         gameOver = over;
@@ -158,6 +186,9 @@ final class ClientTableModel {
           MessageType.playerAction ||
           MessageType.leave ||
           MessageType.sitBack ||
+          MessageType.look ||
+          MessageType.showHand ||
+          MessageType.gesture ||
           MessageType.ping:
         return null;
     }
@@ -179,6 +210,8 @@ final class ClientTableModel {
     showdown = null;
     handResult = null;
     gameOver = null;
+    lookingState = null;
+    gestures = const {};
     lastError = null;
     snaps = 0;
   }

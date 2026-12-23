@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:poker_engine/poker_engine.dart';
 
 import '../../network/network.dart';
@@ -52,6 +54,34 @@ final class BetSizing {
     if (snapped >= max) return max;
     if (snapped <= min) return min;
     return snapped;
+  }
+
+  /// Montant à la position [t] (0 à 1) du curseur, sur une échelle
+  /// logarithmique : autant de course pour doubler une petite mise qu'une
+  /// grosse. Le montant est arrondi à un chiffre rond, d'au plus 1/40 de sa
+  /// valeur, sans descendre sous l'unité de jeton.
+  int amountAt(double t) {
+    if (t <= 0 || max <= min) return min;
+    if (t >= 1) return max;
+    final low = math.max(1, min);
+    final raw = low * math.pow(max / low, t);
+    final unit = math.max(1, options.chipUnit);
+    var round = unit;
+    for (var n = 0; ; n++) {
+      final next = unit * const [1, 2, 5][n % 3] * math.pow(10, n ~/ 3).toInt();
+      if (next > raw / 40) break;
+      round = next;
+    }
+    return clamp((raw / round).round() * round);
+  }
+
+  /// Position (0 à 1) du montant [amount] sur le curseur, réciproque de
+  /// [amountAt].
+  double positionOf(int amount) {
+    final low = math.max(1, min);
+    if (max <= low || amount <= low) return 0;
+    if (amount >= max) return 1;
+    return math.log(amount / low) / math.log(max / low);
   }
 
   /// Montant d'un raccourci : avec B la mise à suivre, P le pot (mises du

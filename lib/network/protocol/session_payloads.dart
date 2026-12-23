@@ -61,12 +61,16 @@ final class JoinPayload {
   const JoinPayload({
     required this.pseudo,
     this.appVersion = constants.appVersion,
+    this.signals = true,
+    this.gestures = true,
   });
 
   /// Lit le contenu.
   factory JoinPayload.fromJson(JsonMap json) => JoinPayload(
     pseudo: json.reqString('pseudo', maxLength: 64),
     appVersion: json.optString('appVersion', maxLength: 32) ?? '?',
+    signals: json.optBool('signals'),
+    gestures: json.optBool('gestures'),
   );
 
   /// Pseudo choisi.
@@ -75,8 +79,19 @@ final class JoinPayload {
   /// Version de l'application du client.
   final String appVersion;
 
+  /// Ce client comprend `LOOKING` (absent des versions 1.0 et 1.1).
+  final bool signals;
+
+  /// Ce client comprend `GESTURED`.
+  final bool gestures;
+
   /// Représentation JSON.
-  JsonMap toJson() => {'pseudo': pseudo, 'appVersion': appVersion};
+  JsonMap toJson() => {
+    'pseudo': pseudo,
+    'appVersion': appVersion,
+    'signals': signals,
+    'gestures': gestures,
+  };
 }
 
 /// `RECONNECT` (client → hôte) : retour d'un joueur inscrit.
@@ -85,12 +100,16 @@ final class ReconnectPayload {
   const ReconnectPayload({
     required this.playerToken,
     required this.lastStateVersion,
+    this.signals = true,
+    this.gestures = true,
   });
 
   /// Lit le contenu.
   factory ReconnectPayload.fromJson(JsonMap json) => ReconnectPayload(
     playerToken: json.reqString('playerToken', maxLength: 64),
     lastStateVersion: json.reqInt('lastStateVersion', min: 0),
+    signals: json.optBool('signals'),
+    gestures: json.optBool('gestures'),
   );
 
   /// Jeton remis par `JOIN_ACK`.
@@ -99,10 +118,18 @@ final class ReconnectPayload {
   /// Dernière version d'état reçue (0 si aucune).
   final int lastStateVersion;
 
+  /// Ce client comprend `LOOKING`.
+  final bool signals;
+
+  /// Ce client comprend `GESTURED`.
+  final bool gestures;
+
   /// Représentation JSON.
   JsonMap toJson() => {
     'playerToken': playerToken,
     'lastStateVersion': lastStateVersion,
+    'signals': signals,
+    'gestures': gestures,
   };
 }
 
@@ -115,6 +142,8 @@ final class JoinAckPayload {
     required this.reconnected,
     required this.config,
     required this.hostTime,
+    this.signals = true,
+    this.gestures = true,
   });
 
   /// Lit le contenu.
@@ -124,6 +153,8 @@ final class JoinAckPayload {
     reconnected: json.reqBool('reconnected'),
     config: tableConfigFromWire(json.reqMap('config')),
     hostTime: json.reqInt('hostTime'),
+    signals: json.optBool('signals'),
+    gestures: json.optBool('gestures'),
   );
 
   /// Identifiant du joueur à cette table.
@@ -141,6 +172,12 @@ final class JoinAckPayload {
   /// Heure de l'hôte à l'envoi (ms).
   final int hostTime;
 
+  /// Cet hôte comprend `LOOK` et `SHOW_HAND`.
+  final bool signals;
+
+  /// Cet hôte comprend `GESTURE`.
+  final bool gestures;
+
   /// Représentation JSON.
   JsonMap toJson() => {
     'playerId': playerId,
@@ -148,6 +185,8 @@ final class JoinAckPayload {
     'reconnected': reconnected,
     'config': config.toJson(),
     'hostTime': hostTime,
+    'signals': signals,
+    'gestures': gestures,
   };
 }
 

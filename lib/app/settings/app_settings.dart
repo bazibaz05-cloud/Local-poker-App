@@ -1,3 +1,5 @@
+import 'table_design.dart';
+
 /// Réglages de l'appli, persistés sur le téléphone.
 ///
 /// Objet immuable : chaque modification crée une copie ([copyWith]).
@@ -9,9 +11,12 @@ final class AppSettings {
     this.vibrationsOn = true,
     this.reducedMotion = false,
     this.allSoundsHere = false,
+    this.muteWithRinger = false,
     this.lastPseudo = '',
     this.lastSsid = '',
     this.lastPassword = '',
+    this.design = TableDesign.classique,
+    this.designChoices = const DesignChoices(),
   });
 
   /// Lit les réglages enregistrés (les valeurs absentes ou invalides
@@ -30,9 +35,15 @@ final class AppSettings {
       vibrationsOn: read('vibrationsOn', d.vibrationsOn),
       reducedMotion: read('reducedMotion', d.reducedMotion),
       allSoundsHere: read('allSoundsHere', d.allSoundsHere),
+      muteWithRinger: read('muteWithRinger', d.muteWithRinger),
       lastPseudo: read('lastPseudo', d.lastPseudo),
       lastSsid: read('lastSsid', d.lastSsid),
       lastPassword: read('lastPassword', d.lastPassword),
+      design: TableDesign.values.firstWhere(
+        (v) => v.name == json['design'],
+        orElse: () => d.design,
+      ),
+      designChoices: DesignChoices.fromJson(json['designChoices']),
     );
   }
 
@@ -51,6 +62,9 @@ final class AppSettings {
   /// Tous les sons sur ce téléphone (sinon : sons répartis, décision D8).
   final bool allSoundsHere;
 
+  /// Se taire quand le téléphone est en silencieux ou en vibreur (Android).
+  final bool muteWithRinger;
+
   /// Dernier pseudo utilisé.
   final String lastPseudo;
 
@@ -60,6 +74,12 @@ final class AppSettings {
   /// Dernier mot de passe Wi-Fi saisi (hôte iOS).
   final String lastPassword;
 
+  /// Design de la table sur ce téléphone.
+  final TableDesign design;
+
+  /// Réglages propres aux designs (couleurs, tapis…).
+  final DesignChoices designChoices;
+
   /// Copie modifiée.
   AppSettings copyWith({
     bool? soundOn,
@@ -67,18 +87,24 @@ final class AppSettings {
     bool? vibrationsOn,
     bool? reducedMotion,
     bool? allSoundsHere,
+    bool? muteWithRinger,
     String? lastPseudo,
     String? lastSsid,
     String? lastPassword,
+    TableDesign? design,
+    DesignChoices? designChoices,
   }) => AppSettings(
     soundOn: soundOn ?? this.soundOn,
     volume: volume ?? this.volume,
     vibrationsOn: vibrationsOn ?? this.vibrationsOn,
     reducedMotion: reducedMotion ?? this.reducedMotion,
     allSoundsHere: allSoundsHere ?? this.allSoundsHere,
+    muteWithRinger: muteWithRinger ?? this.muteWithRinger,
     lastPseudo: lastPseudo ?? this.lastPseudo,
     lastSsid: lastSsid ?? this.lastSsid,
     lastPassword: lastPassword ?? this.lastPassword,
+    design: design ?? this.design,
+    designChoices: designChoices ?? this.designChoices,
   );
 
   /// Représentation JSON.
@@ -88,9 +114,12 @@ final class AppSettings {
     'vibrationsOn': vibrationsOn,
     'reducedMotion': reducedMotion,
     'allSoundsHere': allSoundsHere,
+    'muteWithRinger': muteWithRinger,
     'lastPseudo': lastPseudo,
     'lastSsid': lastSsid,
     'lastPassword': lastPassword,
+    'design': design.name,
+    'designChoices': designChoices.toJson(),
   };
 
   @override
@@ -101,9 +130,12 @@ final class AppSettings {
       other.vibrationsOn == vibrationsOn &&
       other.reducedMotion == reducedMotion &&
       other.allSoundsHere == allSoundsHere &&
+      other.muteWithRinger == muteWithRinger &&
       other.lastPseudo == lastPseudo &&
       other.lastSsid == lastSsid &&
-      other.lastPassword == lastPassword;
+      other.lastPassword == lastPassword &&
+      other.design == design &&
+      other.designChoices == designChoices;
 
   @override
   int get hashCode => Object.hash(
@@ -112,8 +144,11 @@ final class AppSettings {
     vibrationsOn,
     reducedMotion,
     allSoundsHere,
+    muteWithRinger,
     lastPseudo,
     lastSsid,
     lastPassword,
+    design,
+    designChoices,
   );
 }

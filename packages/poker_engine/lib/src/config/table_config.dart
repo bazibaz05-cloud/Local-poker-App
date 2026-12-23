@@ -20,6 +20,7 @@ final class TableConfig {
     this.actionTimeout = const Duration(seconds: 30),
     this.timeBank = const Duration(seconds: 60),
     ChipSet? chipSet,
+    this.beginnerDesigns = true,
   }) : blindStructure = blindStructure ?? BlindStructure.standard,
        chipSet = chipSet ?? ChipSet.standard;
 
@@ -34,6 +35,8 @@ final class TableConfig {
       actionTimeout: Duration(milliseconds: readInt(json, 'actionTimeoutMs')),
       timeBank: Duration(milliseconds: readInt(json, 'timeBankMs')),
       chipSet: ChipSet.fromJson(readMap(json, 'chips')),
+      // Absent des configurations d'avant ce réglage.
+      beginnerDesigns: json['beginnerDesigns'] != false,
     );
   }
 
@@ -80,6 +83,10 @@ final class TableConfig {
 
   /// Valeurs et couleurs des jetons.
   final ChipSet chipSet;
+
+  /// Les joueurs peuvent choisir un design qui aide les débutants. Sans effet
+  /// sur les règles.
+  final bool beginnerDesigns;
 
   /// Unité de jeton (plus petite valeur de jeton).
   int get chipUnit => chipSet.unit;
@@ -163,6 +170,7 @@ final class TableConfig {
     Duration? actionTimeout,
     Duration? timeBank,
     ChipSet? chipSet,
+    bool? beginnerDesigns,
   }) => TableConfig(
     startingStack: startingStack ?? this.startingStack,
     maxPlayers: maxPlayers ?? this.maxPlayers,
@@ -173,6 +181,7 @@ final class TableConfig {
     actionTimeout: actionTimeout ?? this.actionTimeout,
     timeBank: timeBank ?? this.timeBank,
     chipSet: chipSet ?? this.chipSet,
+    beginnerDesigns: beginnerDesigns ?? this.beginnerDesigns,
   );
 
   /// Conversion en JSON (durées en millisecondes).
@@ -184,6 +193,7 @@ final class TableConfig {
     'actionTimeoutMs': actionTimeout.inMilliseconds,
     'timeBankMs': timeBank.inMilliseconds,
     'chips': chipSet.toJson(),
+    'beginnerDesigns': beginnerDesigns,
   };
 
   @override
@@ -195,7 +205,8 @@ final class TableConfig {
       other.levelDuration == levelDuration &&
       other.actionTimeout == actionTimeout &&
       other.timeBank == timeBank &&
-      other.chipSet == chipSet;
+      other.chipSet == chipSet &&
+      other.beginnerDesigns == beginnerDesigns;
 
   @override
   int get hashCode => Object.hash(
@@ -206,5 +217,6 @@ final class TableConfig {
     actionTimeout,
     timeBank,
     chipSet,
+    beginnerDesigns,
   );
 }

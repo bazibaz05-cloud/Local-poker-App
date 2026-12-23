@@ -6,7 +6,8 @@ rejoignent en scannant un QR code.
 
 **Jetons fictifs uniquement.** L'appli ne gère aucune notion d'argent réel, de dépôt ou de gain.
 
-- Android 10 (API 29) ou plus récent, iOS 16 ou plus récent, en mode portrait.
+- Android 10 (API 29) ou plus récent, iOS 16 ou plus récent, en portrait (la table tourne aussi en
+  paysage avec les nouveaux designs).
 - Interface entièrement en français.
 - Identifiant d'appli : `fr.pokerlocal.app`, version 1.0.0.
 
@@ -24,8 +25,10 @@ rejoignent en scannant un QR code.
 
 - **Partie** : format tournoi de 2 à 8 joueurs (tapis de départ identiques, élimination, sans
   recave), blinds croissantes (préréglages « Rapide », « Normale », « Lente » ou niveaux sur
-  mesure), valeurs de jetons réglables, pots secondaires et partages. À l'abattage, toutes les
-  mains encore en jeu sont montrées ; un gagnant sans abattage garde ses cartes cachées.
+  mesure), valeurs de jetons réglables, pots secondaires et partages. À l'abattage, le
+  gagnant montre ses cartes ; les autres ont 5 secondes pour choisir de montrer les leurs.
+- **Designs** : six présentations de la table, au choix de chaque joueur sur son téléphone (voir
+  [Designs de la table](#designs-de-la-table)).
 - **Réseau de la table**, au choix de l'hôte :
   - « Créer un point d'accès » (Android) : le téléphone crée son propre Wi-Fi et le met dans le
     QR code ;
@@ -50,7 +53,7 @@ rejoignent en scannant un QR code.
   mises, de ramassage et de gains, retournement des cartes du tableau, halo des joueurs à
   tapis. Les animations peuvent être réduites dans les réglages (ou suivent le réglage système).
 - **Sons et vibrations** : bips de remplacement générés (aucun fichier téléchargé), répartis
-  entre les téléphones pour éviter l'écho, coupés en mode silencieux ; vibrations au tour du
+  entre les téléphones pour éviter l'écho, réglés par le volume « média » ; vibrations au tour du
   joueur et pendant le décompte.
 - **Accessibilité** : libellés pour TalkBack et VoiceOver (cartes, sièges, montants, actions),
   texte agrandi pris en charge (plafonné à 130 % à la table pour garder la disposition).
@@ -152,7 +155,8 @@ flutter run -d linux
 ### Pendant la partie
 
 - Appui long sur vos cartes pour les voir ; boutons « Se coucher », « Parole », « Suivre »,
-  « Relancer » avec un curseur et des raccourcis de mise, « Tapis ».
+  « Relancer » avec un curseur et des raccourcis de mise, « Tapis ». Le curseur est
+  logarithmique : fin sur les petites mises, rapide vers les grosses.
 - L'anneau autour d'un joueur montre son temps restant ; « Banque de temps » s'affiche sous vos
   cartes quand elle est disponible ou en cours.
 - Après deux temps dépassés, un joueur est « Absent » : ses actions sont jouées
@@ -162,10 +166,36 @@ flutter run -d linux
 - Si un téléphone passe en arrière-plan ou perd le réseau, il se reconnecte seul à son retour.
   Si l'appli est fermée, l'accueil propose « Reprendre la partie en cours ».
 
+### Designs de la table
+
+Accueil, salon, menu de la table ou réglages > « Design de la table ». Le choix ne change que
+son propre téléphone : des joueurs avec des designs différents jouent à la même table.
+
+| Design | Pour qui |
+|---|---|
+| Classique | la table vue de dessus, avec tapis ovale |
+| Minimaliste | l'essentiel, sans animations ; quatre jeux de couleurs |
+| Console de poche | le minimaliste en pixel art ; palettes Prairie, Bonbon, Océan et Nuit |
+| Débutant | vos chances de gagner et de finir avec chaque combinaison, calculées sur ce que vous voyez |
+| Débutant light | cartes du combo allumées, aide sur les combinaisons, intuition de Pif, sans pourcentage |
+| Réaliste | un salon en pixel art vu de votre chaise, animé, avec objets à toucher, gestes, whisky, radio, tableau noir des statistiques et créatures qui emportent les éliminés |
+
+Dans ces designs, on maintient ses cartes pour les voir ; les autres voient alors un œil près du
+pseudo. Les options de chaque design (couleurs, montants en jetons ou en grosses blinds, cartes à
+quatre couleurs…) sont sur le même écran. Les objets du décor du réaliste et ses statistiques
+restent sur le téléphone du joueur.
+
+Les gestes faits dans le réaliste (pouce, salut, tambouriner, jeton, applaudir, poing, cigare,
+whisky) sont vus par toute la table : dessinés dans le réaliste, écrits près du pseudo dans les
+autres designs. À la création de la table, l'hôte peut interdire les designs Débutant et Débutant
+light à tout le monde ; ceux qui les avaient choisis passent en Minimaliste. Ces deux points
+demandent la même version de l'appli sur tous les téléphones.
+
 ### Réglages
 
-Sons et volume, vibrations, « Animations réduites », « Tous les sons sur ce téléphone ». Par
-défaut, chaque téléphone ne joue que ses propres sons (ses mises, son minuteur) et l'hôte joue
+Sons et volume (avec un bouton d'essai), vibrations, « Animations réduites », « Tous les sons sur
+ce téléphone ». Sur Android, l'appli s'entend aussi en mode silencieux ou vibreur, sauf si « Suivre
+le mode silencieux » est activé. Par défaut, chaque téléphone ne joue que ses propres sons (ses mises, son minuteur) et l'hôte joue
 les sons de la table (distribution, tableau, gains), pour éviter l'écho de 8 téléphones posés
 côte à côte.
 
@@ -191,6 +221,12 @@ flutter test tool/screenshots/screenshots_test.dart
 flutter test integration_test/demo_test.dart -d <identifiant-du-téléphone>
 flutter test integration_test/demo_test.dart -d linux
 xvfb-run -a flutter test integration_test/demo_test.dart -d linux   # sans écran
+
+# Captures des designs (dans build/screenshots/designs/ ; DESIGN=console pour un seul)
+flutter test tool/screenshots/designs_test.dart
+
+# Refaire les sons du design réaliste (Playwright et ffmpeg)
+node tool/sounds/render.mjs
 
 # Régénérer les sons de remplacement (assets/sounds/, WAV 16 bits mono)
 dart run tool/generate_placeholder_sounds.dart
@@ -220,7 +256,10 @@ lib/
   network/simulation/       bots, chaos réseau, vérification des invariants
   platform/                 canaux natifs : point d'accès, Wi-Fi, écran allumé, mode sonnerie
   app/                      thème, textes, réglages, session (Riverpod), sons
-  features/                 écrans : accueil, création, salon, rejoindre, connexion, table
+  features/                 écrans : accueil, création, salon, rejoindre, connexion, design, table
+  features/table/designs/   designs de la table : modèle commun (DesignModel, DesignHost) et un
+                            fichier par design ; help/ (chances, combinaisons, Pif) et
+                            realistic/ (scène en pixels, mise en scène, créatures, statistiques)
 android/app/src/main/kotlin/fr/pokerlocal/app/   HotspotHandler, WifiHandler, DeviceHandler
 ios/Runner/AppDelegate.swift                     canaux Wi-Fi (NEHotspotConfiguration) et écran
 docs/PLAN.md                plan détaillé, contraintes et décisions
@@ -257,8 +296,9 @@ dans [`docs/PLAN.md`](docs/PLAN.md), section des contraintes (C1 à C13).
   confirmation. Sur iOS, elle exige un compte Apple Developer payant (voir l'installation).
 - **Transport** : `ws://` sans TLS (aucun certificat possible sans infrastructure). La
   confidentialité et l'intégrité viennent du chiffrement AES-GCM de chaque message.
-- **Sons** : WAV uniquement (iOS ne lit pas l'OGG). Sur Android, le mode silencieux ou vibreur
-  coupe les sons de l'appli grâce à un petit canal natif.
+- **Sons** : WAV et MP3 (iOS ne lit pas l'OGG). Sur Android, le mode silencieux ou vibreur
+  ne coupe les sons que si le joueur l'a demandé (petit canal natif). Sur iPhone, le bouton
+  silencieux les coupe toujours.
 - **Plantage de l'hôte** : la partie est gardée en mémoire sur le téléphone de l'hôte. Si son
   appli est tuée, la partie est perdue (une sauvegarde entre deux mains est une évolution
   possible).
@@ -279,3 +319,4 @@ dans [`docs/PLAN.md`](docs/PLAN.md), section des contraintes (C1 à C13).
 | 4b | Animations, sons générés, vibrations | terminée |
 | 5 | Canaux natifs Android (Kotlin) et iOS (Swift), manifeste, `Info.plist` | terminée (Android compilé, iOS à compiler sur Mac) |
 | 6 | Reconnexion et alertes réseau, cycle de vie, banque de temps, accessibilité, test d'intégration, documentation | terminée |
+| 7 | Designs de la table au choix du joueur, regards et cartes montrées par choix | terminée (à essayer sur de vrais téléphones) |

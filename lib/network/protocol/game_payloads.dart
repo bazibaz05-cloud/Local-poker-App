@@ -1020,3 +1020,141 @@ final class GameOverPayload {
     'standings': [for (final s in standings) s.toJson()],
   };
 }
+
+/// `LOOK` (client → hôte) : le joueur regarde ses cartes, ou arrête.
+final class LookPayload {
+  /// Crée le contenu.
+  const LookPayload({required this.looking});
+
+  /// Lit le contenu.
+  factory LookPayload.fromJson(JsonMap json) =>
+      LookPayload(looking: json.reqBool('looking'));
+
+  /// Vrai tant que les cartes sont levées.
+  final bool looking;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'looking': looking};
+}
+
+/// `LOOKING` (hôte → tous) : sièges des joueurs qui regardent leurs cartes.
+final class LookingPayload {
+  /// Crée le contenu.
+  const LookingPayload({required this.handNumber, required this.seats});
+
+  /// Lit le contenu.
+  factory LookingPayload.fromJson(JsonMap json) => LookingPayload(
+    handNumber: json.reqInt('handNumber', min: 0),
+    seats: json
+        .reqList(
+          'seats',
+          (item) => item is int && item >= 0 && item <= 7
+              ? item
+              : throw const FormatException('Siège invalide'),
+          maxLength: 8,
+        )
+        .toSet(),
+  );
+
+  /// Main concernée.
+  final int handNumber;
+
+  /// Sièges.
+  final Set<int> seats;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {
+    'handNumber': handNumber,
+    'seats': [...seats]..sort(),
+  };
+}
+
+/// Geste d'un joueur, vu par toute la table. Sans effet sur le jeu.
+enum TableGesture {
+  /// Pouce levé.
+  thumb,
+
+  /// Saluer.
+  wave,
+
+  /// Tambouriner.
+  drum,
+
+  /// Rouler un jeton entre ses doigts.
+  chip,
+
+  /// Applaudir.
+  clap,
+
+  /// Taper du poing sur la table.
+  fist,
+
+  /// Fumer le cigare.
+  smoke,
+
+  /// Boire une gorgée.
+  drink,
+
+  /// Roter.
+  burp;
+
+  /// Lit un geste ; `null` s'il vient d'une version plus récente.
+  static TableGesture? fromWire(String wire) => values.asNameMap()[wire];
+}
+
+/// `GESTURE` (client → hôte) : je fais un geste.
+final class GesturePayload {
+  /// Crée le contenu.
+  const GesturePayload({required this.gesture});
+
+  /// Lit le contenu.
+  factory GesturePayload.fromJson(JsonMap json) => GesturePayload(
+    gesture: TableGesture.fromWire(json.reqString('gesture', maxLength: 16)),
+  );
+
+  /// Geste, ou `null` s'il est inconnu de cette version.
+  final TableGesture? gesture;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'gesture': gesture?.name ?? ''};
+}
+
+/// `GESTURED` (hôte → tous) : le joueur du siège [seat] fait un geste.
+final class GesturedPayload {
+  /// Crée le contenu.
+  const GesturedPayload({required this.seat, required this.gesture});
+
+  /// Lit le contenu.
+  factory GesturedPayload.fromJson(JsonMap json) => GesturedPayload(
+    seat: json.reqInt('seat', min: 0, max: 7),
+    gesture: TableGesture.fromWire(json.reqString('gesture', maxLength: 16)),
+  );
+
+  /// Siège du joueur.
+  final int seat;
+
+  /// Geste, ou `null` s'il est inconnu de cette version.
+  final TableGesture? gesture;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'seat': seat, 'gesture': gesture?.name ?? ''};
+}
+
+/// Dernier geste d'un siège. Le numéro distingue deux gestes identiques.
+typedef SeatGesture = ({TableGesture gesture, int serial});
+
+/// `SHOW_HAND` (client → hôte) : le joueur montre ses cartes après la main.
+final class ShowHandPayload {
+  /// Crée le contenu.
+  const ShowHandPayload({required this.handNumber});
+
+  /// Lit le contenu.
+  factory ShowHandPayload.fromJson(JsonMap json) =>
+      ShowHandPayload(handNumber: json.reqInt('handNumber', min: 1));
+
+  /// Main concernée.
+  final int handNumber;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'handNumber': handNumber};
+}

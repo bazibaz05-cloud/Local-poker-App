@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -73,7 +75,59 @@ TableUi uiOf(
     handResult: m.handResult,
     gameOver: m.gameOver,
     isHost: isHost,
+    looking: m.looking,
+    gestures: m.gestures,
+    signals: m.joinAck?.signals ?? false,
   );
+}
+
+/// Joue la main en cours jusqu'au bout en suivant ou en checkant, ou
+/// seulement jusqu'à ce que [stop] soit vrai.
+void playOut(HostHarness h, {bool Function()? stop}) {
+  final hand = h.host.game!.handNumber;
+  for (var guard = 0; guard < 400; guard++) {
+    if (h.host.game!.handNumber != hand ||
+        h.host.lastTableState!.phase == WirePhase.complete ||
+        (h.betting && (stop?.call() ?? false))) {
+      return;
+    }
+    if (!h.betting) {
+      if (!h.clock.runNext()) return;
+      continue;
+    }
+    final who = h.toAct;
+    final options = h.links[who]!.lastRequest!.options;
+    h.act(
+      who,
+      options.canCheck ? const PlayerAction.check() : const PlayerAction.call(),
+    );
+  }
+}
+
+/// Joue jusqu'à la fin de la partie, ou pendant [hands] mains, avec des
+/// actions tirées au hasard mais toujours les mêmes pour un [seed].
+void playGame(HostHarness h, {int hands = 200, int seed = 7}) {
+  final random = Random(seed);
+  final last = h.host.game!.handNumber + hands;
+  for (var guard = 0; guard < 20000; guard++) {
+    final game = h.host.game!;
+    if (game.isOver || game.handNumber >= last) return;
+    if (!h.betting) {
+      if (!h.clock.runNext()) return;
+      continue;
+    }
+    final who = h.toAct;
+    final o = h.links[who]!.lastRequest!.options;
+    final roll = random.nextInt(100);
+    h.act(who, switch (roll) {
+      < 8 when o.canAllIn => const PlayerAction.allIn(),
+      < 25 when o.canBet => PlayerAction.bet(o.minRaiseTo),
+      < 25 when o.canRaise => PlayerAction.raise(o.minRaiseTo),
+      < 45 when !o.canCheck => const PlayerAction.fold(),
+      _ when o.canCheck => const PlayerAction.check(),
+      _ => const PlayerAction.call(),
+    });
+  }
 }
 
 /// Instantanés de la table reçus par [pseudo], dans l'ordre.

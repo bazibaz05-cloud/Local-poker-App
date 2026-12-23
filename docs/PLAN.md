@@ -64,7 +64,7 @@ Vous m'avez demandé de signaler ce qui ne peut pas être fait exactement comme 
 | C6 | **Repli IP/port et chiffrement** : sans QR, le client ne connaît pas la clé publique de l'hôte, ce qui casse l'authentification de l'hôte prévue par le QR. | J'ajoute un message **`HELLO`** en clair, envoyé par l'hôte à l'ouverture de chaque connexion, qui contient sa clé publique, plus un **code de vérification** de 8 caractères affiché sur l'écran de l'hôte (empreinte SHA-256 de la clé et de l'identifiant de table). En saisie manuelle, le joueur tape IP, port et code, et le client vérifie l'empreinte avant d'envoyer quoi que ce soit. |
 | C7 | **Transport** : `ws://` sans TLS, car on ne peut pas avoir de certificat sans infrastructure. | La confidentialité et l'intégrité sont assurées par la couche AES-GCM applicative. Seule l'enveloppe externe (version, table, numéro de séquence) circule en clair. |
 | C8 | **Sons** : iOS ne lit pas nativement le format **OGG**. | Fichiers **WAV** uniquement. |
-| C9 | **Mode silencieux** : sur iOS, la catégorie audio « ambient » le respecte toute seule. Sur Android, le mode silencieux ne coupe pas le volume « média » utilisé par `audioplayers`. | Un petit canal natif Android lit le mode sonnerie et suit ses changements. En mode silencieux ou vibreur, les sons sont coupés. |
+| C9 | **Mode silencieux** : sur iOS, la catégorie audio « ambient » le respecte toute seule. Sur Android, le mode silencieux ne coupe pas le volume « média » utilisé par `audioplayers`. | Un petit canal natif Android lit le mode sonnerie et suit ses changements. En mode silencieux ou vibreur, les sons sont coupés. **Modifié depuis** : seulement si le joueur active « Suivre le mode silencieux ». |
 | C10 | **Écho** : 8 téléphones posés sur la même table qui jouent tous le même son forment un écho désagréable. | « Sons répartis » par défaut (décision D8). |
 | C11 | **Arrière-plan et plantage** : une appli mise en arrière-plan perd ses sockets. Si l'appli de l'hôte est tuée, la partie, gardée en mémoire, est perdue en V1. | Les clients se reconnectent automatiquement au retour au premier plan grâce à leur jeton. Plus tard, l'hôte pourrait sauvegarder la partie entre deux mains (hors V1). |
 | C12 | **Scanner QR hors ligne** : sur Android, `mobile_scanner` peut utiliser un modèle ML Kit téléchargé par les Play Services. | On garde le modèle **embarqué** (le comportement par défaut), donc aucun téléchargement à l'exécution. |
@@ -550,6 +550,9 @@ périmé : elle est ignorée.
 
 ### 9.3 Table (portrait)
 
+Cette section décrit le design « Classique ». Les cinq autres designs, au choix de chaque joueur,
+viennent des maquettes et sont décrits dans le README (« Designs de la table »).
+
 - **Ovale** : les sièges sont répartis sur une ellipse plus haute que large, et je suis
   toujours en bas, au centre. Les positions sont précalculées pour 2 à 8 joueurs, par un calcul
   pur et testé.
@@ -619,8 +622,8 @@ fixe.
   sur Android.
 - **iOS** : catégorie audio `ambient`, qui respecte le bouton silencieux et se mélange à la
   musique.
-- **Android** : sons coupés si le téléphone est en mode silencieux ou vibreur (canal natif,
-  C9).
+- **Android** : sons coupés en mode silencieux ou vibreur (canal natif, C9), seulement si le
+  joueur l'a demandé dans les réglages.
 - **Sons répartis** (décision D8) :
   - les sons d'un joueur (ses mises, check, fold, all-in, gain) sortent sur **son**
     téléphone ;
@@ -699,12 +702,12 @@ dans une liste.
   `CHANGE_NETWORK_STATE`, `CAMERA`.
 - `ACCESS_FINE_LOCATION` avec `maxSdkVersion=32`, et `NEARBY_WIFI_DEVICES` avec
   `neverForLocation`.
-- Orientation portrait.
+- Orientation portrait ; la table tourne en paysage avec les nouveaux designs.
 
 ### iOS : configuration
 
 - `Info.plist` : `NSLocalNetworkUsageDescription`, `NSCameraUsageDescription`, orientation
-  portrait.
+  portrait, et paysage à la table avec les nouveaux designs.
 - `Runner.entitlements` : `com.apple.developer.networking.HotspotConfiguration`.
 
 ---
@@ -824,7 +827,7 @@ que vous voulez changer.
 | D2 | Dépendances supplémentaires | `shared_preferences`, `flutter_localizations` (SDK), et les outils de dev standard (§11). Rien d'autre. |
 | D3 | Format du QR et repli manuel | Champ `sec` ajouté ; `ssid`, `pwd` et `sec` peuvent valoir `null` ; messages `HELLO`, `GAME_OVER` et `LEAVE` ajoutés ; code de vérification de 8 caractères pour la saisie manuelle. |
 | D4 | Règle du bouton | **Bouton mort** (standard des tournois, personne ne saute sa grosse blind). L'autre option est un bouton qui avance simplement au joueur suivant : plus simple, mais un joueur peut parfois éviter une grosse blind lors d'une élimination. |
-| D5 | Format de partie | Type tournoi : tapis de départ fixe, élimination, pas de recave, pas d'ante, aucune arrivée en cours de partie (seulement la reconnexion). À l'abattage, toutes les mains encore en lice sont révélées automatiquement (pas de « muck ») ; un gagnant sans abattage ne montre pas ses cartes. |
+| D5 | Format de partie | Type tournoi : tapis de départ fixe, élimination, pas de recave, pas d'ante, aucune arrivée en cours de partie (seulement la reconnexion). À l'abattage, seuls les gagnants montrent leurs cartes ; les autres joueurs non couchés ont 5 secondes pour choisir de les montrer (règle du 21/12/2026 ; avant : toutes les mains en lice étaient révélées). |
 | D6 | Joueur « absent » | Après 2 dépassements de temps consécutifs, actions automatiques immédiates, et bouton « Je suis de retour ». |
 | D7 | Banque de temps | Automatique à la fin du minuteur (60 s par défaut pour toute la partie, désactivable). |
 | D8 | Sons à plusieurs téléphones | Sons répartis (les sons de chaque joueur sur son téléphone, les sons de table sur celui de l'hôte), avec le réglage « Tous les sons sur ce téléphone ». L'alerte des 5 dernières secondes ne sonne et ne vibre que chez le joueur concerné. |

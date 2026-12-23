@@ -94,6 +94,9 @@ final class BotClient {
     required this.actionTimeout,
     this.chaos = ChaosSettings.none,
     this.thinkTime = Duration.zero,
+    this.lookChance = 0.5,
+    this.showChance = 0.25,
+    this.friend,
     this.freezeDuration = const Duration(seconds: 15),
   }) : _clock = clock,
        client = PokerClient(clock: clock, timings: timings);
@@ -115,6 +118,15 @@ final class BotClient {
 
   /// Temps de réflexion maximal d'une réponse normale.
   final Duration thinkTime;
+
+  /// Probabilité de regarder ses cartes avant de parler.
+  final double lookChance;
+
+  /// Probabilité de montrer ses cartes après une main.
+  final double showChance;
+
+  /// Pseudo du joueur aux gestes duquel le bot répond parfois.
+  final String? friend;
 
   /// Minuteur d'action de la table (pour calibrer les réponses lentes).
   final Duration actionTimeout;
@@ -168,12 +180,54 @@ final class BotClient {
             _onRequest(request);
           case final TableStatePayload state:
             _onTable(state, animate: change.animate);
+          case final HandResultPayload result:
+            _onResult(result);
+          case final GesturedPayload seen:
+            _onGesture(seen);
           case final ErrorPayload error:
             _onError(error);
           default:
         }
       case StageChanged() || ActionSent():
     }
+  }
+
+  /// Entre deux mains : montre parfois ses cartes ([showChance]).
+  void _onResult(HandResultPayload result) {
+    if (random.nextDouble() >= showChance) return;
+    final wait = 300 + random.nextInt(1500);
+    _later(
+      thinkTime == Duration.zero ? Duration.zero : Duration(milliseconds: wait),
+      () => client.showHand(result.handNumber),
+    );
+  }
+
+  /// Répond une fois sur trois au geste de [friend], jamais à un autre bot :
+  /// ils se répondraient sans fin.
+  void _onGesture(GesturedPayload seen) {
+    final gesture = seen.gesture;
+    final from = client.model.table?.seats
+        .where((s) => s.seat == seen.seat)
+        .firstOrNull;
+    if (friend == null || from?.pseudo != friend || gesture == null) return;
+    if (random.nextInt(3) != 0) return;
+    final answer = switch (gesture) {
+      TableGesture.burp || TableGesture.fist => TableGesture.drum,
+      TableGesture.drum => TableGesture.fist,
+      TableGesture.clap => TableGesture.thumb,
+      _ => gesture,
+    };
+    _later(
+      Duration(milliseconds: 900 + random.nextInt(1500)),
+      () => client.gesture(answer),
+    );
+  }
+
+  /// Regarde ses cartes un instant, comme un vrai joueur ([lookChance]).
+  void _maybeLook(Duration think) {
+    if (random.nextDouble() >= lookChance) return;
+    client.look(looking: true);
+    _later(think * 0.7, () => client.look(looking: false));
   }
 
   void _onTable(TableStatePayload state, {required bool animate}) {
@@ -372,6 +426,7 @@ final class BotClient {
     final think = thinkTime.inMicroseconds == 0
         ? Duration.zero
         : Duration(microseconds: random.nextInt(thinkTime.inMicroseconds));
+    _maybeLook(think);
     _later(think, respond);
   }
 

@@ -373,6 +373,30 @@ final class PokerClient {
   /// « Je suis de retour ».
   bool sitBack() => _sendMessage(MessageType.sitBack, const {});
 
+  /// Vrai si l'hôte comprend [look] et [showHand] (hôte à jour).
+  bool get signals => model.joinAck?.signals ?? false;
+
+  /// Signale que je regarde mes cartes, ou que j'arrête.
+  bool look({required bool looking}) =>
+      signals &&
+      _sendMessage(MessageType.look, LookPayload(looking: looking).toJson());
+
+  /// Montre un geste à toute la table (hôte à jour seulement).
+  bool gesture(TableGesture gesture) =>
+      (model.joinAck?.gestures ?? false) &&
+      _sendMessage(
+        MessageType.gesture,
+        GesturePayload(gesture: gesture).toJson(),
+      );
+
+  /// Montre mes cartes après la main [handNumber].
+  bool showHand(int handNumber) =>
+      signals &&
+      _sendMessage(
+        MessageType.showHand,
+        ShowHandPayload(handNumber: handNumber).toJson(),
+      );
+
   /// Reconnexion immédiate (retour de l'appli au premier plan, ou bouton
   /// « Réessayer » après un abandon).
   void retryNow() {

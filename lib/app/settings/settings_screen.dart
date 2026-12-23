@@ -1,6 +1,10 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../features/design/design_tile.dart';
+import '../sound/sfx.dart';
+import '../sound/sound_service.dart';
 import '../textes.dart';
 import 'settings_controller.dart';
 
@@ -8,6 +12,16 @@ import 'settings_controller.dart';
 class SettingsScreen extends ConsumerWidget {
   /// Crée l'écran.
   const SettingsScreen({super.key});
+
+  void _tryOut(WidgetRef ref) {
+    final volume = effectiveVolume(
+      ref.read(settingsProvider),
+      ref.read(ringerModeProvider),
+    );
+    if (volume != null) {
+      ref.read(soundServiceProvider).play(Sfx.chipsStack, volume: volume);
+    }
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -18,6 +32,8 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
+          const DesignTile(),
+          const Divider(),
           SwitchListTile(
             title: const Text(Textes.sound),
             value: settings.soundOn,
@@ -33,8 +49,25 @@ class SettingsScreen extends ConsumerWidget {
               onChanged: settings.soundOn
                   ? (v) => controller.update((s) => s.copyWith(volume: v))
                   : null,
+              // Un jeton tinte, pour juger du volume choisi.
+              onChangeEnd: (_) => _tryOut(ref),
+            ),
+            trailing: IconButton(
+              tooltip: Textes.tryOutSound,
+              icon: const Icon(Icons.play_arrow),
+              onPressed: settings.soundOn ? () => _tryOut(ref) : null,
             ),
           ),
+          if (defaultTargetPlatform == TargetPlatform.android)
+            SwitchListTile(
+              title: const Text(Textes.muteWithRinger),
+              subtitle: const Text(Textes.muteWithRingerHint),
+              value: settings.muteWithRinger,
+              onChanged: settings.soundOn
+                  ? (v) =>
+                        controller.update((s) => s.copyWith(muteWithRinger: v))
+                  : null,
+            ),
           SwitchListTile(
             title: const Text(Textes.allSoundsHere),
             subtitle: const Text(Textes.allSoundsHereHint),

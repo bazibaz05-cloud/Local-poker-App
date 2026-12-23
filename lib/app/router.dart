@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../features/connection/session_screen.dart';
+import '../features/design/design_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/lobby/create_table_screen.dart';
 import '../features/lobby/host_network_screen.dart';
@@ -35,6 +36,9 @@ abstract final class Routes {
   /// Réglages.
   static const settings = '/settings';
 
+  /// Choix du design de la table.
+  static const design = '/design';
+
   /// Construit la page d'une route.
   static Route<Object?>? onGenerateRoute(RouteSettings settings) {
     final Widget page = switch (settings.name) {
@@ -50,6 +54,7 @@ abstract final class Routes {
       ),
       session => const SessionScreen(),
       Routes.settings => const SettingsScreen(),
+      design => const DesignScreen(),
       _ => const HomeScreen(),
     };
     return MaterialPageRoute<Object?>(settings: settings, builder: (_) => page);

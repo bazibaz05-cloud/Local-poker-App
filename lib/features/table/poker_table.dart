@@ -8,6 +8,7 @@ import 'cards/playing_card.dart';
 import 'chips/chip_painter.dart';
 import 'effects/table_animator.dart';
 import 'effects/table_plan.dart';
+import 'gesture_watch.dart';
 import 'hand_result.dart';
 import 'seat_layout.dart';
 import 'seat_tile.dart';
@@ -198,19 +199,24 @@ class PokerTable extends StatelessWidget {
                   key: ValueKey('seat-${s.seat}'),
                   left: at(slot.position, seatSize).dx,
                   top: at(slot.position, seatSize).dy,
-                  child: SeatTile(
-                    seat: s,
-                    stack: _stackOf(s),
-                    badges: badgesOf(t, s.seat),
-                    timer: _timerFor(s),
-                    isMe: s.seat == ui.mySeat,
-                    showCards: f == null || !f.holds(HiddenCards(s.seat)),
-                    shown: shown[s.seat],
-                    won: won[s.seat],
-                    allIn:
-                        s.status == SeatStatus.allIn &&
-                        t.phase != WirePhase.complete,
-                    reducedMotion: reducedMotion,
+                  child: GestureWatch(
+                    gestures: ui.gestures,
+                    builder: (context, gestures) => SeatTile(
+                      seat: s,
+                      stack: _stackOf(s),
+                      badges: badgesOf(t, s.seat),
+                      timer: _timerFor(s),
+                      isMe: s.seat == ui.mySeat,
+                      showCards: f == null || !f.holds(HiddenCards(s.seat)),
+                      shown: shown[s.seat],
+                      won: won[s.seat],
+                      allIn:
+                          s.status == SeatStatus.allIn &&
+                          t.phase != WirePhase.complete,
+                      reducedMotion: reducedMotion,
+                      looking: ui.looking.contains(s.seat),
+                      gesture: gestures[s.seat],
+                    ),
                   ),
                 ),
             if (f != null)

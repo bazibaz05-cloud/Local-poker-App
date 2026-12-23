@@ -16,6 +16,9 @@ final class HostTimings {
     this.runoutStreetDelay = const Duration(milliseconds: 1500),
     this.betweenHands = const Duration(seconds: 4),
     this.perSidePot = const Duration(seconds: 1),
+    this.showChoice = const Duration(seconds: 2),
+    this.gestureGap = const Duration(milliseconds: 1200),
+    this.elimination = const Duration(seconds: 2),
     this.absentActionDelay = const Duration(seconds: 1),
   });
 
@@ -40,6 +43,9 @@ final class HostTimings {
       runoutStreetDelay: s(base.runoutStreetDelay),
       betweenHands: s(base.betweenHands),
       perSidePot: s(base.perSidePot),
+      showChoice: s(base.showChoice),
+      gestureGap: s(base.gestureGap),
+      elimination: s(base.elimination),
       absentActionDelay: s(base.absentActionDelay),
     );
   }
@@ -73,6 +79,15 @@ final class HostTimings {
 
   /// Pause supplémentaire par pot secondaire.
   final Duration perSidePot;
+
+  /// Pause supplémentaire quand un joueur peut choisir de montrer ses cartes.
+  final Duration showChoice;
+
+  /// Temps minimal entre deux gestes d'un même joueur.
+  final Duration gestureGap;
+
+  /// Pause supplémentaire quand un joueur est éliminé.
+  final Duration elimination;
 
   /// Délai de l'action automatique d'un joueur absent.
   final Duration absentActionDelay;

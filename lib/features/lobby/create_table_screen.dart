@@ -70,6 +70,7 @@ class _CreateTableScreenState extends ConsumerState<CreateTableScreen> {
   int _bankSeconds = 60;
   int _maxPlayers = TableConfig.maxSeats;
   bool _playing = true;
+  bool _beginnerDesigns = true;
 
   @override
   void initState() {
@@ -147,6 +148,7 @@ class _CreateTableScreenState extends ConsumerState<CreateTableScreen> {
       actionTimeout: Duration(seconds: _actionSeconds),
       timeBank: Duration(seconds: _bankSeconds),
       chipSet: chips,
+      beginnerDesigns: _beginnerDesigns,
     );
     final errors = config.validate();
     if (errors.isNotEmpty) return (null, errors.first);
@@ -323,6 +325,13 @@ class _CreateTableScreenState extends ConsumerState<CreateTableScreen> {
               onSelected: (v) => setState(() => _maxPlayers = v),
             ),
             const SizedBox(height: 8),
+            SwitchListTile(
+              contentPadding: EdgeInsets.zero,
+              title: const Text(Textes.beginnerDesigns),
+              subtitle: const Text(Textes.beginnerDesignsHint),
+              value: _beginnerDesigns,
+              onChanged: (v) => setState(() => _beginnerDesigns = v),
+            ),
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               title: const Text(Textes.iPlayToo),

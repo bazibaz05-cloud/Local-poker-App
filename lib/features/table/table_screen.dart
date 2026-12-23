@@ -1,5 +1,7 @@
 import 'dart:async';
+import 'dart:convert';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
@@ -8,13 +10,18 @@ import '../../app/format.dart';
 import '../../app/router.dart';
 import '../../app/session/client_view.dart';
 import '../../app/session/session_controller.dart';
+import '../../app/settings/local_store.dart';
 import '../../app/settings/settings_controller.dart';
+import '../../app/settings/table_design.dart';
+import '../../app/sound/saloon_audio.dart';
 import '../../app/sound/sound_service.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
 import '../connection/session_effects.dart';
 import 'action_bar.dart';
+import 'designs/design_view.dart';
+import 'designs/realistic/realistic_design.dart';
 import 'effects/table_animator.dart';
 import 'effects/table_plan.dart';
 import 'effects/table_sounds.dart';
@@ -40,6 +47,9 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       gameOver: view.gameOver,
       isHost: session.isHost,
       connection: view.status,
+      looking: view.looking,
+      gestures: view.gestures,
+      signals: view.signals,
     );
   }
   final table = host?.table;
@@ -50,10 +60,15 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       remainingMs: host.session.remainingMs,
       gameOver: host.gameOver,
       isHost: true,
+      looking: host.looking,
+      gestures: host.gestures,
     );
   }
   return null;
 }
+
+/// Clé des statistiques du design réaliste.
+const _statsKey = 'saloon_stats';
 
 /// Écran de la table.
 class TableScreen extends ConsumerWidget {
@@ -70,6 +85,11 @@ class TableScreen extends ConsumerWidget {
     final host = ref.watch(hostViewProvider);
     final haptics = ref.watch(settingsProvider.select((s) => s.vibrationsOn));
     final reduced = ref.watch(settingsProvider.select((s) => s.reducedMotion));
+    final beginner = ref.watch(beginnerDesignsProvider);
+    final design = ref
+        .watch(settingsProvider.select((s) => s.design))
+        .allowed(beginnerDesigns: beginner);
+    final choices = ref.watch(settingsProvider.select((s) => s.designChoices));
     final ui = tableUiOf(session, view, host);
     final controller = ref.read(sessionProvider.notifier);
     if (ui == null) {
@@ -89,11 +109,22 @@ class TableScreen extends ConsumerWidget {
       }
     }
 
-    return TableBody(
+    final store = ref.read(localStoreProvider);
+    final body = TableBody(
       ui: ui,
+      design: design,
+      choices: choices,
       haptics: haptics,
       reducedMotion: reduced,
       onSound: onSound,
+      saloon: SaloonServices(
+        audio: design == TableDesign.realiste
+            ? ref.watch(saloonAudioProvider)
+            : null,
+        loadStats: () => readJsonObject(store, _statsKey),
+        saveStats: (json) =>
+            unawaited(store.write(_statsKey, jsonEncode(json))),
+      ),
       alert: session.alert,
       commands: TableCommands(
         act: controller.act,
@@ -106,8 +137,14 @@ class TableScreen extends ConsumerWidget {
             unawaited(Navigator.of(context).pushNamed(Routes.settings)),
         quit: onQuit,
         reconnectWifi: controller.reconnectWifi,
+        look: controller.look,
+        gesture: controller.gesture,
+        showHand: controller.showHand,
+        chooseDesign: () =>
+            unawaited(Navigator.of(context).pushNamed(Routes.design)),
       ),
     );
+    return TableOrientation(design: design, child: body);
   }
 }
 
@@ -124,7 +161,17 @@ final class TableCommands {
     required this.settings,
     required this.quit,
     this.reconnectWifi,
+    this.look = _ignoreLook,
+    this.gesture = _ignoreGesture,
+    this.showHand = _ignoreShow,
+    this.chooseDesign,
   });
+
+  static void _ignoreLook({required bool looking}) {}
+
+  static bool _ignoreGesture(TableGesture gesture) => false;
+
+  static bool _ignoreShow(int handNumber) => false;
 
   /// Aucune commande (captures, tests).
   static final none = TableCommands(
@@ -164,6 +211,18 @@ final class TableCommands {
 
   /// Rejoint à nouveau le Wi-Fi de la table ; renvoie l'erreur éventuelle.
   final Future<String?> Function()? reconnectWifi;
+
+  /// Je regarde mes cartes, ou j'arrête (les autres voient un œil).
+  final void Function({required bool looking}) look;
+
+  /// Fait un geste, vu par toute la table.
+  final bool Function(TableGesture gesture) gesture;
+
+  /// Montre mes cartes de la main terminée.
+  final bool Function(int handNumber) showHand;
+
+  /// Ouvre le choix du design de la table.
+  final void Function()? chooseDesign;
 }
 
 /// Table complète : barre du haut, table, mes cartes, barre d'action,
@@ -176,9 +235,18 @@ class TableBody extends StatelessWidget {
     this.haptics = true,
     this.reducedMotion = false,
     this.onSound,
+    this.saloon = const SaloonServices(),
     this.alert = NetworkAlert.none,
+    this.design = TableDesign.classique,
+    this.choices = const DesignChoices(),
     super.key,
   });
+
+  /// Design de la table sur ce téléphone.
+  final TableDesign design;
+
+  /// Réglages des designs.
+  final DesignChoices choices;
 
   /// Alerte réseau (point d'accès arrêté, Wi-Fi perdu).
   final NetworkAlert alert;
@@ -188,6 +256,9 @@ class TableBody extends StatelessWidget {
 
   /// Son de la table à jouer (filtré selon D8 par l'appelant).
   final void Function(SoundCue cue)? onSound;
+
+  /// Sons et statistiques du design réaliste.
+  final SaloonServices saloon;
 
   /// Données affichées.
   final TableUi ui;
@@ -222,91 +293,138 @@ class TableBody extends StatelessWidget {
     ActionRequestPayload? request,
     bool over,
   ) {
-    return Scaffold(
-      body: SafeArea(
-        child: Stack(
-          children: [
-            Column(
-              children: [
-                _TopBar(
-                  ui: ui,
-                  onPause: ui.isHost && !t.isOver
-                      ? () => t.paused ? c.resume() : c.pause()
-                      : null,
-                  onSettings: c.settings,
-                  onQuit: c.quit,
-                ),
-                NetworkAlertBanner(
-                  alert: alert,
-                  onReconnectWifi: switch (c.reconnectWifi) {
-                    final reconnect? => () => unawaited(
-                      reconnectWifiWithFeedback(context, reconnect),
-                    ),
-                    null => null,
-                  },
-                ),
-                if (ui.connection == ConnectionStatus.reconnecting &&
-                    alert != NetworkAlert.wifiLost)
-                  _Banner(
-                    icon: Icons.wifi_off,
-                    text: Textes.connectionLost,
-                    action: Textes.retry,
-                    onAction: c.retry,
-                  ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: AnimatedPokerTable(
+    final classic = design == TableDesign.classique;
+    final reduced = reducedMotion || MediaQuery.disableAnimationsOf(context);
+    final background = designBackground(design, choices);
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: background.computeLuminance() > 0.4
+          ? SystemUiOverlayStyle.dark
+          : SystemUiOverlayStyle.light,
+      child: Scaffold(
+        backgroundColor: background,
+        body: SafeArea(
+          child: Stack(
+            children: [
+              Column(
+                children: [
+                  if (classic)
+                    _TopBar(
                       ui: ui,
-                      reducedMotion:
-                          reducedMotion ||
-                          MediaQuery.disableAnimationsOf(context),
-                      haptics: haptics && !ui.spectator,
-                      onSound: onSound,
+                      onPause: ui.isHost && !t.isOver
+                          ? () => t.paused ? c.resume() : c.pause()
+                          : null,
+                      onSettings: c.settings,
+                      onDesign: c.chooseDesign,
+                      onQuit: c.quit,
                     ),
+                  NetworkAlertBanner(
+                    alert: alert,
+                    onReconnectWifi: switch (c.reconnectWifi) {
+                      final reconnect? => () => unawaited(
+                        reconnectWifiWithFeedback(context, reconnect),
+                      ),
+                      null => null,
+                    },
                   ),
-                ),
-                if (ui.spectator)
-                  const _Banner(icon: Icons.visibility, text: Textes.spectator)
-                else ...[
-                  if (me != null && me.absent && !t.isOver)
+                  if (ui.connection == ConnectionStatus.reconnecting &&
+                      alert != NetworkAlert.wifiLost)
                     _Banner(
-                      icon: Icons.hourglass_bottom,
-                      text: Textes.youAreAway,
-                      action: Textes.imBack,
-                      onAction: c.sitBack,
+                      icon: Icons.wifi_off,
+                      text: Textes.connectionLost,
+                      action: Textes.retry,
+                      onAction: c.retry,
                     ),
-                  _MyArea(ui: ui, haptics: haptics),
-                  if (request != null)
-                    ActionBar(
-                      request: request,
-                      bigBlind: ui.blinds.bigBlind,
-                      haptics: haptics,
-                      onAction: c.act,
+                  if (classic)
+                    ..._classic(t, me, c, request, reduced)
+                  else
+                    Expanded(
+                      child: DesignView(
+                        design: design,
+                        ui: ui,
+                        commands: c,
+                        choices: choices,
+                        haptics: haptics && !ui.spectator,
+                        reducedMotion: reduced,
+                        onSound: onSound,
+                        saloon: saloon,
+                      ),
                     ),
                 ],
-              ],
-            ),
-            if (t.paused && !over)
-              _PauseVeil(
-                isHost: ui.isHost,
-                onResume: ui.isHost ? c.resume : null,
               ),
-            if (over)
-              Positioned.fill(
-                child: GameOverView(
-                  result: ui.gameOver!,
-                  myId: ui.myId,
+              if (t.paused && !over)
+                _PauseVeil(
                   isHost: ui.isHost,
-                  onNewGame: ui.isHost ? c.newGame : null,
-                  onQuit: c.quit,
+                  onResume: ui.isHost ? c.resume : null,
                 ),
-              ),
-          ],
+              if (over)
+                Positioned.fill(
+                  child: _LateReveal(
+                    // Le temps de voir la créature emporter le dernier perdant.
+                    delay: design == TableDesign.realiste && !reduced
+                        ? const Duration(seconds: 9)
+                        : Duration.zero,
+                    child: GameOverView(
+                      result: ui.gameOver!,
+                      myId: ui.myId,
+                      isHost: ui.isHost,
+                      onNewGame: ui.isHost ? c.newGame : null,
+                      onQuit: c.quit,
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
     );
   }
+
+  /// Table d'origine : tapis vu de dessus, mes cartes, barre d'action.
+  List<Widget> _classic(
+    TableStatePayload t,
+    SeatState? me,
+    TableCommands c,
+    ActionRequestPayload? request,
+    bool reduced,
+  ) => [
+    Expanded(
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 4),
+        child: AnimatedPokerTable(
+          ui: ui,
+          reducedMotion: reduced,
+          haptics: haptics && !ui.spectator,
+          onSound: onSound,
+        ),
+      ),
+    ),
+    if (ui.spectator)
+      const _Banner(icon: Icons.visibility, text: Textes.spectator)
+    else ...[
+      if (me != null && me.absent && !t.isOver)
+        _Banner(
+          icon: Icons.hourglass_bottom,
+          text: Textes.youAreAway,
+          action: Textes.imBack,
+          onAction: c.sitBack,
+        ),
+      if (ui.canShowCards)
+        _Banner(
+          icon: Icons.visibility_outlined,
+          text: Textes.showCardsAsk,
+          action: Textes.showCards,
+          onAction: () => c.showHand(t.handNumber),
+        ),
+      _MyArea(ui: ui, haptics: haptics, onLook: c.look),
+      if (request != null)
+        ActionBar(
+          request: request,
+          bigBlind: ui.blinds.bigBlind,
+          haptics: haptics,
+          onAction: c.act,
+        ),
+    ],
+  ];
 }
 
 /// Texte de ma banque de temps (fonction pure, testée), ou `null` si elle
@@ -333,12 +451,14 @@ class _TopBar extends StatelessWidget {
     required this.ui,
     required this.onPause,
     required this.onSettings,
+    required this.onDesign,
     required this.onQuit,
   });
 
   final TableUi ui;
   final VoidCallback? onPause;
   final VoidCallback onSettings;
+  final VoidCallback? onDesign;
   final VoidCallback onQuit;
 
   @override
@@ -387,6 +507,11 @@ class _TopBar extends StatelessWidget {
             icon: const Icon(Icons.more_vert),
             onSelected: (action) => action(),
             itemBuilder: (context) => [
+              if (onDesign != null)
+                PopupMenuItem(
+                  value: onDesign,
+                  child: const Text(Textes.chooseDesign),
+                ),
               PopupMenuItem(
                 value: onSettings,
                 child: const Text(Textes.settingsTitle),
@@ -465,7 +590,13 @@ class _LevelClockState extends State<LevelClock> {
 
 /// Mes cartes et le texte d'état sous la table.
 class _MyArea extends StatelessWidget {
-  const _MyArea({required this.ui, required this.haptics});
+  const _MyArea({
+    required this.ui,
+    required this.haptics,
+    required this.onLook,
+  });
+
+  final void Function({required bool looking}) onLook;
 
   final TableUi ui;
   final bool haptics;
@@ -500,6 +631,7 @@ class _MyArea extends StatelessWidget {
               board: t.board,
               folded: me?.status == SeatStatus.folded,
               haptics: haptics,
+              onLook: onLook,
             ),
           if (status.isNotEmpty)
             Padding(
@@ -608,4 +740,48 @@ class _PauseVeil extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Montre son contenu après un délai, ou dès qu'on touche l'écran.
+class _LateReveal extends StatefulWidget {
+  const _LateReveal({required this.delay, required this.child});
+
+  final Duration delay;
+  final Widget child;
+
+  @override
+  State<_LateReveal> createState() => _LateRevealState();
+}
+
+class _LateRevealState extends State<_LateReveal> {
+  late bool _shown = widget.delay == Duration.zero;
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    if (!_shown) _timer = Timer(widget.delay, _reveal);
+  }
+
+  void _reveal() {
+    if (mounted) setState(() => _shown = true);
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => _shown
+      ? widget.child
+      : Semantics(
+          button: true,
+          label: Textes.gameOver,
+          child: GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: _reveal,
+          ),
+        );
 }
