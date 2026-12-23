@@ -29,6 +29,9 @@ final class SaloonAudio implements RoomAudio {
   RoomMusic? _playing;
   static const _musicLevel = 0.8;
   double _speed = 1;
+
+  /// Vitesse appliquée au morceau en cours.
+  double _playingSpeed = 1;
   Future<void> _queue = Future.value();
   bool _disposed = false;
 
@@ -91,6 +94,10 @@ final class SaloonAudio implements RoomAudio {
         final player = _musicPlayer ??= _player();
         if (music == _playing && level != null) {
           await player.setVolume(level * _musicLevel);
+          if (speed != _playingSpeed) {
+            await player.setPlaybackRate(speed);
+            _playingSpeed = speed;
+          }
           return;
         }
         _playing = level == null ? null : music;
@@ -104,7 +111,10 @@ final class SaloonAudio implements RoomAudio {
             AssetSource('sounds/${music.file}'),
             volume: level * _musicLevel,
           );
-          if (speed != 1) await player.setPlaybackRate(speed);
+          if (speed != _playingSpeed) {
+            await player.setPlaybackRate(speed);
+            _playingSpeed = speed;
+          }
         } on Object {
           // Le prochain appel doit relancer le morceau.
           _playing = null;
