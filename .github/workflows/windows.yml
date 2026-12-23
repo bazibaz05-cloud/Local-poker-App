@@ -56,11 +56,6 @@ jobs:
       - name: Tests
         run: flutter test
 
-      # Dans un navigateur, les entiers n'ont pas 64 bits : le protocole et le
-      # chiffrement doivent y donner les mêmes octets.
-      - name: Tests dans un navigateur
-        run: flutter test --platform chrome test/network/crypto_test.dart test/network/protocol_test.dart test/network/table_host_test.dart
-
       - name: Essais dans l'appli Windows
         run: |
           flutter test integration_test/desktop_test.dart -d windows

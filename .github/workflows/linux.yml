@@ -15,6 +15,7 @@ on:
       - 'linux/**'
       - 'packages/**'
       - 'pubspec.*'
+      - 'test/**'
       - 'tool/build_web.dart'
       - 'web/**'
 
@@ -59,3 +60,20 @@ jobs:
           name: poker-local-linux
           path: build/dist/Poker_Local-x86_64.AppImage
           if-no-files-found: error
+
+  # Dans un navigateur, les entiers n'ont pas 64 bits : le protocole et le
+  # chiffrement doivent y donner les mêmes octets. Pas sous Windows : l'outil de
+  # Flutter y reste bloqué au chargement de la page.
+  navigateur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      FLUTTER_VERSION: 3.50.3
+    steps:
+      - uses: actions/checkout@v7
+      - name: Flutter
+        run: |
+          git clone --quiet --depth 1 --branch $FLUTTER_VERSION https://github.com/flutter/flutter.git /tmp/flutter
+          echo /tmp/flutter/bin >> $GITHUB_PATH
+      - run: flutter pub get
+      - run: flutter test --platform chrome test/network/crypto_test.dart test/network/protocol_test.dart test/network/table_host_test.dart
