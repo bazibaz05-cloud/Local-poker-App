@@ -1,6 +1,9 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
+
+import 'browser_page.dart';
 
 /// Mode de sonnerie du téléphone (Android).
 enum RingerMode {
@@ -47,6 +50,7 @@ class DeviceChannel {
 
   /// Garde l'écran allumé (salon et partie) ou rend la main au système.
   Future<void> keepScreenOn(bool on) async {
+    if (kIsWeb) return keepPageAwake(on);
     try {
       await _channel.invokeMethod<void>('keepScreenOn', on);
     } on PlatformException {

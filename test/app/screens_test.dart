@@ -87,6 +87,34 @@ void main() {
     expect(find.text(Textes.sameWifiOption), findsOneWidget);
   });
 
+  testWidgets('création : le pseudo garde la main pendant la frappe', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    await tester.pumpWidget(app(MemoryStore()));
+    await tester.tap(find.text(Textes.createTable));
+    await tester.pumpAndSettle();
+    final field = find.widgetWithText(TextField, Textes.pseudo);
+    await tester.scrollUntilVisible(
+      field,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.showKeyboard(field);
+    for (final text in ['B', 'Bi', 'Billy']) {
+      tester.testTextInput.enterText(text);
+      await tester.pumpAndSettle();
+      final input = find.descendant(
+        of: field,
+        matching: find.byType(EditableText),
+      );
+      final focus = tester.widget<EditableText>(input).focusNode;
+      expect(focus.hasFocus, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+    }
+    expect(find.text('Billy'), findsOneWidget);
+  });
+
   testWidgets('saisie manuelle : erreurs affichées', (tester) async {
     usePhoneSize(tester);
     await tester.pumpWidget(testApp(const ManualJoinScreen()));

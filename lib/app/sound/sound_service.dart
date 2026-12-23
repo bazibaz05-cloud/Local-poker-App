@@ -8,6 +8,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../platform/device_channel.dart';
 import '../../platform/platform_providers.dart';
 import '../settings/app_settings.dart';
+import 'browser_audio.dart';
 import 'sfx.dart';
 
 /// Lecture des fichiers son. Remplacée par un faux dans les tests.
@@ -109,6 +110,37 @@ final class PoolSoundPlayer implements SoundPlayer {
   }
 }
 
+/// Lecteur de la version navigateur.
+final class BrowserSoundPlayer implements SoundPlayer {
+  var _disposed = false;
+
+  @override
+  Future<void> preload(Iterable<String> files) async {
+    for (final file in files) {
+      try {
+        await BrowserAudio.instance.load(Sfx.assetOf(file));
+      } on Object catch (e) {
+        debugPrint('Sons : $file non chargé ($e)');
+      }
+    }
+  }
+
+  @override
+  void play(String file, double volume, {required int maxDurationMs}) {
+    if (_disposed) return;
+    unawaited(() async {
+      try {
+        await BrowserAudio.instance.play(Sfx.assetOf(file), volume: volume);
+      } on Object catch (e) {
+        debugPrint('Sons : lecture de $file impossible ($e)');
+      }
+    }());
+  }
+
+  @override
+  Future<void> dispose() async => _disposed = true;
+}
+
 /// Lecteur muet (tests, captures).
 final class SilentSoundPlayer implements SoundPlayer {
   /// Crée le lecteur.
@@ -171,7 +203,7 @@ final class SoundService {
 
 /// Lecteur de sons de l'appli.
 final soundPlayerProvider = Provider<SoundPlayer>((ref) {
-  final player = PoolSoundPlayer();
+  final SoundPlayer player = kIsWeb ? BrowserSoundPlayer() : PoolSoundPlayer();
   ref.onDispose(() => unawaited(player.dispose()));
   return player;
 });

@@ -542,6 +542,33 @@ void main() {
       hostPublicKey: _key,
     );
 
+    test('adresse de la version navigateur : aller et retour', () {
+      final info = sample();
+      final uri = info.webUri;
+      expect('$uri', startsWith('http://${info.ip}:${info.port}/#'));
+      final read = JoinInfo.fromWebUri(Uri.parse('$uri'));
+      expect(read.ip, info.ip);
+      expect(read.port, info.port);
+      expect(read.tableId, info.tableId);
+      expect(read.hostPublicKey, info.hostPublicKey);
+      expect(read.ssid, isNull);
+      for (final bad in ['http://${info.ip}:8765/', '$uri.x', '${uri}AAAA']) {
+        expect(
+          () => JoinInfo.fromWebUri(Uri.parse(bad)),
+          throwsFormatException,
+          reason: bad,
+        );
+      }
+    });
+
+    test('QR code du Wi-Fi pour l’appareil photo', () {
+      expect(
+        sample(ssid: r'Chez "Bob"; \o/', pwd: 'a:b,c;d8').wifiQrText,
+        r'WIFI:T:WPA;S:Chez \"Bob\"\; \\o/;P:a\:b\,c\;d8;;',
+      );
+      expect(sample(ssid: null, pwd: null).wifiQrText, isNull);
+    });
+
     test('aller-retour', () {
       final info = JoinInfo.parse(sample().encode());
       expect(info.ssid, 'AndroidShare_4821');

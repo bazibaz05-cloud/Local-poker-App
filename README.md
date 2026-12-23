@@ -165,6 +165,29 @@ docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 linux/packaging/build.sh
 Le workflow [`linux.yml`](.github/workflows/linux.yml) fait de même sur GitHub, après les tests.
 Pour le développement : `flutter run -d linux`.
 
+### Navigateur (iPhone sans installation)
+
+Un joueur sans l'appli joue dans son navigateur : Safari sur iPhone, ou tout navigateur récent. C'est
+la même appli, avec les mêmes designs, compilée pour le web. **L'appareil hôte sert lui-même la
+page**, sur le port de la table : rien ne passe par Internet, et une page `http` du réseau local a le
+droit d'ouvrir la connexion `ws://` vers l'hôte, ce qu'une page `https` n'a pas.
+
+La page est embarquée dans l'appli hôte (4,4 Mo). Il faut la fabriquer **avant** de compiler
+l'appli Android, Windows ou Linux :
+
+```sh
+dart run tool/build_web.dart      # compile le web et le range dans assets/web/ (non versionné)
+flutter build apk --release       # puis l'appli hôte
+```
+
+Sans cette étape, l'appli marche normalement mais le salon ne propose pas le mode « Navigateur ».
+`flutter run -d chrome` sert au développement.
+
+Limites du navigateur : il ne peut pas héberger de table, il n'a pas de vibreur sur iPhone, et le
+son et le maintien de l'écran allumé commencent au premier appui. La page n'est pas protégée par le
+chiffrement de la partie : quelqu'un du même Wi-Fi capable d'intercepter le trafic pourrait la
+modifier. Les messages de jeu, eux, restent chiffrés.
+
 ## Utilisation
 
 ### Créer une table (hôte)
@@ -194,6 +217,10 @@ Pour le développement : `flutter run -d linux`.
 - **Sans QR code** : « Saisie manuelle » avec l'adresse IP de l'hôte, le port et le code de
   vérification affichés sur son écran. Le code protège contre une usurpation de l'hôte : il est
   vérifié avant tout envoi de données.
+- **Sans l'appli (iPhone, ordinateur)** : dans le salon, l'hôte touche « Navigateur ». Le joueur
+  scanne avec l'appareil photo de son téléphone le QR code du Wi-Fi (si l'hôte a créé un point
+  d'accès), puis celui du jeu, et saisit son pseudo. On peut aussi taper l'adresse affichée, puis le
+  code de vérification. Après une fermeture de l'onglet, rouvrir la page propose de reprendre.
 - **Si la connexion Wi-Fi automatique échoue** : rejoindre le Wi-Fi dans les réglages du
   téléphone, puis « J'ai rejoint le Wi-Fi ».
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import '../client/wire_socket.dart';
 import '../crypto/bytes.dart';
 import '../crypto/key_exchange.dart';
 import '../crypto/secure_channel.dart';
@@ -13,6 +14,7 @@ import '../protocol/message_type.dart';
 import '../protocol/session_payloads.dart';
 import '../util/clock.dart';
 import 'table_host.dart';
+import 'web_page.dart';
 
 /// Aucun port libre pour démarrer le serveur.
 final class ServerStartException implements Exception {
@@ -33,14 +35,24 @@ final class ServerStartException implements Exception {
 /// dans [TableHost].
 final class PokerServer {
   /// Crée le serveur d'une table, avec la paire de clés de la table.
-  PokerServer({required this.host, required this.identity, Clock? clock})
-    : _clock = clock ?? SystemClock();
+  ///
+  /// [webPage] : fichiers de la version navigateur, servis en HTTP sur le même
+  /// port. Sans eux, toute requête ordinaire reçoit 404.
+  PokerServer({
+    required this.host,
+    required this.identity,
+    this.webPage,
+    Clock? clock,
+  }) : _clock = clock ?? SystemClock();
 
   /// Table servie.
   final TableHost host;
 
   /// Paire de clés X25519 de la table (sa clé publique est dans le QR).
   final X25519KeyPair identity;
+
+  /// Version navigateur de l'appli, si ce serveur la propose.
+  final WebPageLoader? webPage;
 
   final Clock _clock;
   HttpServer? _server;
@@ -87,23 +99,78 @@ final class PokerServer {
     _server = null;
   }
 
+  /// Connecte un client de cette appli sans passer par le réseau (partie de
+  /// démonstration, seule possibilité dans un navigateur).
+  Future<WireSocket> connectInMemory(Uri uri, Duration timeout) async {
+    final (client, server) = wireSocketPair();
+    _connections.add(_ServerConnection(this, server));
+    return client;
+  }
+
+  /// « gzip;q=0 » est un refus.
+  static bool _acceptsGzip(List<String>? accepted) => (accepted ?? const [])
+      .expand((value) => value.toLowerCase().split(','))
+      .map(HeaderValue.parse)
+      .any(
+        (coding) =>
+            coding.value == 'gzip' &&
+            (double.tryParse(coding.parameters['q'] ?? '1') ?? 0) > 0,
+      );
+
+  Future<void> _sendPage(HttpRequest request) async {
+    final response = request.response;
+    try {
+      final segments = request.uri.pathSegments.where((s) => s.isNotEmpty);
+      final path = segments.isEmpty ? webPageIndex : segments.join('/');
+      final readable = request.method == 'GET' || request.method == 'HEAD';
+      // Un segment décodé peut contenir « / » : pas de remontée de dossier.
+      final safe = !path.contains('..') && !path.contains(r'\');
+      final file = readable && safe ? await webPage?.call(path) : null;
+      if (file == null) {
+        response
+          ..statusCode = HttpStatus.notFound
+          ..write('Poker Local');
+      } else {
+        response.headers
+          ..set(HttpHeaders.contentTypeHeader, webContentType(path))
+          // Une autre table, d'une autre version, peut avoir la même adresse.
+          ..set(HttpHeaders.cacheControlHeader, 'no-cache')
+          ..set(HttpHeaders.varyHeader, HttpHeaders.acceptEncodingHeader);
+        // Tous les navigateurs acceptent gzip ; sinon, on décompresse.
+        final accepted = request.headers[HttpHeaders.acceptEncodingHeader];
+        final asGzip = file.gzipped && _acceptsGzip(accepted);
+        if (asGzip) {
+          response.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
+        }
+        final bytes = file.gzipped && !asGzip
+            ? gzip.decode(file.bytes)
+            : file.bytes;
+        response.contentLength = bytes.length;
+        if (request.method == 'GET') response.add(bytes);
+      }
+      await response.close();
+    } on Object {
+      // Page fermée pendant l'envoi, ou chemin illisible : le navigateur
+      // redemandera.
+      await response.close().catchError((Object _) {});
+    }
+  }
+
   Future<void> _onRequest(HttpRequest request) async {
     if (request.uri.path != webSocketPath ||
         !WebSocketTransformer.isUpgradeRequest(request)) {
-      request.response
-        ..statusCode = HttpStatus.notFound
-        ..write('Poker Local');
-      await request.response.close();
-      return;
+      return _sendPage(request);
     }
     try {
       // Le socket est fermé par la connexion elle-même (close / _onDone).
       _connections.add(
         _ServerConnection(
           this,
-          await WebSocketTransformer.upgrade(
-            request,
-            compression: CompressionOptions.compressionOff,
+          _IoSocket(
+            await WebSocketTransformer.upgrade(
+              request,
+              compression: CompressionOptions.compressionOff,
+            ),
           ),
         ),
       );
@@ -113,12 +180,31 @@ final class PokerServer {
   }
 }
 
+final class _IoSocket implements WireSocket {
+  _IoSocket(this._socket);
+
+  final WebSocket _socket;
+
+  @override
+  Stream<Object?> get frames => _socket;
+
+  @override
+  void send(String text) => _socket.add(text);
+
+  @override
+  Future<void> close([int? code, String? reason]) =>
+      _socket.close(code, reason);
+
+  @override
+  int? get closeCode => _socket.closeCode;
+}
+
 enum _State { handshaking, open, closed }
 
 /// Une connexion WebSocket côté hôte.
 final class _ServerConnection implements HostLink {
   _ServerConnection(this._server, this._socket) {
-    _subscription = _socket.listen(
+    _subscription = _socket.frames.listen(
       _onData,
       onDone: _onDone,
       onError: (Object _) => _onDone(),
@@ -128,7 +214,7 @@ final class _ServerConnection implements HostLink {
       tableId: _host.tableId,
       hostPublicKey: _server.identity.publicKey,
     );
-    _socket.add(
+    _socket.send(
       ClearFrame(
         version: protocolVersion,
         tableId: _host.tableId,
@@ -148,7 +234,7 @@ final class _ServerConnection implements HostLink {
   }
 
   final PokerServer _server;
-  final WebSocket _socket;
+  final WireSocket _socket;
   late final StreamSubscription<dynamic> _subscription;
   late final ScheduledTask _handshakeTimer;
   _State _state = _State.handshaking;
@@ -160,7 +246,7 @@ final class _ServerConnection implements HostLink {
   void send(MessageType type, String payloadJson) {
     final channel = _channel;
     if (_state != _State.open || channel == null) return;
-    _socket.add(channel.seal(type, payloadJson).encode());
+    _socket.send(channel.seal(type, payloadJson).encode());
   }
 
   @override
@@ -279,7 +365,7 @@ final class _ServerConnection implements HostLink {
     if (_state == _State.open && channel != null) {
       send(MessageType.error, jsonEncode(error.toJson()));
     } else {
-      _socket.add(
+      _socket.send(
         ClearFrame(
           version: protocolVersion,
           tableId: _host.tableId,

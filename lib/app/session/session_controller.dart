@@ -12,6 +12,7 @@ import '../../platform/platform_providers.dart';
 import '../../platform/wifi_channel.dart';
 import '../settings/local_store.dart';
 import '../settings/settings_controller.dart';
+import '../web/web_page_files.dart';
 import 'client_view.dart';
 import 'host_session.dart';
 
@@ -224,7 +225,11 @@ final class SessionController extends Notifier<SessionState> {
     required String pseudo,
   }) async {
     await end();
-    final host = await HostSession.start(config: config, network: network);
+    final host = await HostSession.start(
+      config: config,
+      network: network,
+      webPage: await ref.read(webPageProvider.future),
+    );
     if (network.hotspot) {
       _watchAlert(_hotspot.stopped, NetworkAlert.hotspotStopped);
     }
@@ -395,9 +400,10 @@ final class SessionController extends Notifier<SessionState> {
         timeBank: const Duration(seconds: 30),
       ),
       network: const HostNetwork(ip: '127.0.0.1'),
-      loopbackOnly: true,
+      offline: true,
     );
-    final client = PokerClient();
+    final connector = host.server.connectInMemory;
+    final client = PokerClient(connector: connector);
     final random = Random();
     final strategies = BotStrategy.all.values.toList();
     final names = [..._botNames]..shuffle(random);
@@ -413,6 +419,7 @@ final class SessionController extends Notifier<SessionState> {
           actionTimeout: host.host.config.actionTimeout,
           thinkTime: const Duration(milliseconds: 2500),
           friend: pseudo,
+          connector: connector,
         ),
     ];
     state = SessionState(

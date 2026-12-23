@@ -339,7 +339,10 @@ class _CreateTableScreenState extends ConsumerState<CreateTableScreen> {
               onChanged: (v) => setState(() => _playing = v),
             ),
             if (_playing)
+              // Des lignes apparaissent plus haut quand la saisie devient
+              // valable : sans clé, le champ perdrait la main en pleine frappe.
               TextField(
+                key: const ValueKey('pseudo'),
                 controller: _pseudo,
                 maxLength: maxPseudoLength,
                 textCapitalization: TextCapitalization.words,
@@ -350,6 +353,7 @@ class _CreateTableScreenState extends ConsumerState<CreateTableScreen> {
                 onChanged: (_) => setState(() {}),
               ),
             ExpansionTile(
+              key: const ValueKey('advanced'),
               tilePadding: EdgeInsets.zero,
               title: const Text(Textes.advanced),
               children: [

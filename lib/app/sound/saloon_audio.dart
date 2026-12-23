@@ -6,10 +6,20 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../features/table/designs/realistic/room_sound.dart';
 import '../settings/settings_controller.dart';
+import 'browser_audio.dart';
 import 'sound_service.dart';
 
+/// Lecteur des sons du design réaliste, tenu à jour par les réglages.
+abstract interface class SaloonPlayer implements RoomAudio {
+  /// Le réglage du son a changé : la musique en cours suit tout de suite.
+  void refresh();
+
+  /// Libère les lecteurs.
+  void dispose();
+}
+
 /// Sons du design réaliste, avec les lecteurs du téléphone.
-final class SaloonAudio implements RoomAudio {
+final class SaloonAudio implements SaloonPlayer {
   /// Crée le lecteur ; [volume] lit le volume au moment de jouer (`null` :
   /// son coupé).
   SaloonAudio(this.volume);
@@ -67,7 +77,7 @@ final class SaloonAudio implements RoomAudio {
     );
   }
 
-  /// Le réglage du son a changé : la musique en cours suit tout de suite.
+  @override
   void refresh() {
     if (_music != null) _start(_music, _speed);
   }
@@ -114,7 +124,7 @@ final class SaloonAudio implements RoomAudio {
     );
   }
 
-  /// Libère les lecteurs.
+  @override
   void dispose() {
     _disposed = true;
     for (final p in [..._players, ?_musicPlayer]) {
@@ -123,14 +133,106 @@ final class SaloonAudio implements RoomAudio {
   }
 }
 
+/// Sons du design réaliste dans un navigateur.
+final class BrowserSaloonAudio implements SaloonPlayer {
+  /// Crée le lecteur ; [volume] : voir [SaloonAudio.volume].
+  BrowserSaloonAudio(this.volume);
+
+  /// Volume réglé, ou `null` si le son est coupé.
+  final double? Function() volume;
+
+  RoomMusic? _music;
+  double _speed = 1;
+  BrowserSound? _playing;
+
+  /// Numéro du dernier départ : un morceau chargé trop tard ne part pas.
+  int _start = 0;
+  bool _disposed = false;
+
+  @override
+  void play(RoomSound sound, {double volume = 1}) {
+    final level = this.volume();
+    if (level == null || _disposed || volume <= 0) return;
+    unawaited(
+      _open('sounds/${sound.file}', (level * volume).clamp(0, 1), false, 1),
+    );
+  }
+
+  @override
+  void music(RoomMusic? music, {double speed = 1}) {
+    if (_disposed || music == _music && speed == _speed) return;
+    _music = music;
+    _speed = speed;
+    unawaited(_restart());
+  }
+
+  Future<void> _restart() async {
+    final start = ++_start;
+    _playing?.stop();
+    _playing = null;
+    final level = volume();
+    final music = _music;
+    if (music == null || level == null) return;
+    final sound = await _open(
+      'sounds/${music.file}',
+      level * SaloonAudio._musicLevel,
+      music.loop,
+      _speed,
+    );
+    if (start == _start) {
+      _playing = sound;
+      // Le prochain appel doit relancer le morceau.
+      if (sound == null) _music = null;
+    } else {
+      sound?.stop();
+    }
+  }
+
+  Future<BrowserSound?> _open(
+    String asset,
+    double volume,
+    bool loop,
+    double speed,
+  ) async {
+    try {
+      return await BrowserAudio.instance.play(
+        asset,
+        volume: volume,
+        loop: loop,
+        speed: speed,
+      );
+    } on Object catch (e) {
+      debugPrint('Salon : son impossible ($e)');
+      return null;
+    }
+  }
+
+  @override
+  void refresh() {
+    final level = volume();
+    final playing = _playing;
+    if (level != null && playing != null) {
+      playing.volume = level * SaloonAudio._musicLevel;
+    } else {
+      unawaited(_restart());
+    }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    _start++;
+    _playing?.stop();
+  }
+}
+
 /// Lecteur des sons du design réaliste.
 final saloonAudioProvider = Provider.autoDispose<RoomAudio>((ref) {
-  final audio = SaloonAudio(
-    () => effectiveVolume(
-      ref.read(settingsProvider),
-      ref.read(ringerModeProvider),
-    ),
-  );
+  double? volume() =>
+      effectiveVolume(ref.read(settingsProvider), ref.read(ringerModeProvider));
+  final SaloonPlayer audio = kIsWeb
+      ? BrowserSaloonAudio(volume)
+      : SaloonAudio(volume);
   ref
     ..listen(settingsProvider, (before, after) {
       if (before?.soundOn != after.soundOn ||

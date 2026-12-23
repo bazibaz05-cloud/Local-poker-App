@@ -6,6 +6,14 @@ avec `flutter build apk --debug`. Le reste se vérifie à la main, avec cette li
 
 Jetons fictifs uniquement : aucune notion d'argent réel dans l'appli.
 
+## Navigateur (iPhone sans l'appli)
+
+- [ ] Salon > « Navigateur » : le QR code du Wi-Fi puis celui du jeu s'ouvrent depuis l'appareil photo.
+- [ ] La page se charge dans Safari sans Internet ; pseudo, salon, partie complète.
+- [ ] Après un premier appui, les sons sortent et l'écran ne s'éteint pas pendant 5 minutes.
+- [ ] Verrouiller puis rouvrir le téléphone : même siège, mêmes cartes.
+- [ ] « Sur l'écran d'accueil » : plein écran, boutons hors de la barre du bas.
+
 ## Matériel conseillé
 
 - 2 téléphones Android au minimum : un Android 10, 11 ou 12 et un Android 13 ou plus récent.

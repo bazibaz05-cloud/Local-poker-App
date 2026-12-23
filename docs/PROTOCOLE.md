@@ -30,7 +30,9 @@
   les minuteurs et valide chaque action. Les **clients** n'affichent que ce que l'hôte leur
   envoie.
 - Transport : WebSocket (texte) sur `ws://<ip>:<port>/poker`. Port 8765 par défaut ; s'il est
-  occupé, 8766 à 8770. Toute autre requête HTTP reçoit `404` avec le corps `Poker Local`, sans
+  occupé, 8766 à 8770. Sur le même port, l'hôte sert en HTTP les
+  fichiers de la version navigateur, s'ils sont embarqués (`GET /`, `/main.dart.js`…). Toute autre
+  requête HTTP reçoit `404` avec le corps `Poker Local`, sans
   autre information.
 - Aucune connexion à Internet, aucun serveur distant.
 - Tous les messages, sauf `HELLO` et un `ERROR` d'avant la poignée de main, sont chiffrés
@@ -67,6 +69,12 @@ Le QR contient un objet JSON (`JoinInfo`) :
 
 La paire de clés de l'hôte est tirée à chaque nouvelle table : un QR ne vaut que pour une
 table.
+
+Version navigateur : un second QR code contient l'adresse
+`http://<ip>:<port>/#<tableId>.<hostPubKey>` (`JoinInfo.webUri`). Le navigateur n'envoie pas la partie
+après `#`. Avec un Wi-Fi à rejoindre, un QR code au format `WIFI:` le précède. La page elle-même
+arrive en HTTP, sans chiffrement ni signature ; une fois ouverte, elle suit ce protocole comme
+l'appli.
 
 ### 2.2 Code de vérification (saisie manuelle)
 

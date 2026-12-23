@@ -53,6 +53,79 @@ void startJoinFromQr(BuildContext context, WidgetRef ref, JoinInfo info) {
   );
 }
 
+/// Rejoindre la table du lien ouvert dans le navigateur : il ne manque que le
+/// pseudo.
+class LinkJoinScreen extends ConsumerStatefulWidget {
+  /// Crée l'écran.
+  const LinkJoinScreen({required this.info, super.key});
+
+  /// Table du lien.
+  final JoinInfo info;
+
+  @override
+  ConsumerState<LinkJoinScreen> createState() => _LinkJoinScreenState();
+}
+
+class _LinkJoinScreenState extends ConsumerState<LinkJoinScreen> {
+  late final _pseudo = TextEditingController(
+    text: ref.read(settingsProvider).lastPseudo,
+  );
+  String? _error;
+
+  @override
+  void dispose() {
+    _pseudo.dispose();
+    super.dispose();
+  }
+
+  void _join() {
+    final pseudo = _pseudo.text.trim();
+    if (!isValidPseudo(pseudo)) {
+      setState(() => _error = Textes.invalidPseudo);
+      return;
+    }
+    ref
+        .read(settingsProvider.notifier)
+        .update((s) => s.copyWith(lastPseudo: pseudo));
+    startJoinFromQr(context, ref, widget.info);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Scaffold(
+      appBar: AppBar(title: const Text(Textes.joinTitle)),
+      body: SafeArea(
+        child: ListView(
+          padding: const EdgeInsets.all(16),
+          children: [
+            Text(
+              Textes.linkTable(widget.info.tableId),
+              style: theme.textTheme.titleMedium,
+            ),
+            const SizedBox(height: 16),
+            PseudoField(controller: _pseudo),
+            if (_error case final error?)
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: Text(
+                  error,
+                  style: TextStyle(color: theme.colorScheme.error),
+                ),
+              ),
+            const SizedBox(height: 24),
+            FilledButton.icon(
+              onPressed: _join,
+              icon: const Icon(Icons.login),
+              label: const Text(Textes.join),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 /// Rejoindre une table : pseudo, puis QR code ou saisie manuelle.
 class JoinScreen extends ConsumerStatefulWidget {
   /// Crée l'écran.

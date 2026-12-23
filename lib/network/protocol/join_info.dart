@@ -100,6 +100,22 @@ final class JoinInfo {
     );
   }
 
+  /// Lit l'adresse de la version navigateur (voir [webUri]).
+  ///
+  /// Lève une [FormatException] si [uri] n'est pas celle d'une table.
+  factory JoinInfo.fromWebUri(Uri uri) {
+    final parts = uri.fragment.split('.');
+    if (parts.length != 2) {
+      throw const FormatException("Cette adresse n'est pas celle d'une table.");
+    }
+    return JoinInfo(
+      ip: uri.host,
+      port: uri.port,
+      tableId: parts.first,
+      hostPublicKey: decodeBase64Url(parts.last),
+    );
+  }
+
   /// Version du protocole de l'hôte.
   final int version;
 
@@ -141,6 +157,30 @@ final class JoinInfo {
     'tableId': tableId,
     'hostPubKey': encodeBase64Url(hostPublicKey),
   });
+
+  /// Adresse à ouvrir dans un navigateur : l'hôte y sert l'appli. Table et
+  /// clé sont dans le fragment, que le navigateur n'envoie pas en clair.
+  Uri get webUri => Uri(
+    scheme: 'http',
+    host: ip,
+    port: port,
+    path: '/',
+    fragment: '$tableId.${encodeBase64Url(hostPublicKey)}',
+  );
+
+  /// Texte d'un QR code qui propose de rejoindre le Wi-Fi depuis l'appareil
+  /// photo du téléphone, ou `null` s'il n'y a pas de Wi-Fi à rejoindre.
+  String? get wifiQrText {
+    final name = ssid;
+    if (name == null) return null;
+    String escape(String text) =>
+        text.replaceAllMapped(RegExp(r'[\\;,:"]'), (match) => '\\${match[0]}');
+    final pwd = password;
+    return pwd == null
+        ? 'WIFI:T:nopass;S:${escape(name)};;'
+        // « WPA » couvre WPA2 et WPA3 dans ce format.
+        : 'WIFI:T:WPA;S:${escape(name)};P:${escape(pwd)};;';
+  }
 
   void _validate() {
     if (!isValidIPv4(ip)) {
