@@ -29,6 +29,13 @@ enum TableDesign {
   /// Description en une ligne.
   final String hint;
 
+  /// Aide les débutants : l'hôte peut l'interdire à sa table.
+  bool get helpsBeginners => this == debutant || this == debutantLight;
+
+  /// Ce design, ou le minimaliste si la table l'interdit.
+  TableDesign allowed({required bool beginnerDesigns}) =>
+      helpsBeginners && !beginnerDesigns ? minimaliste : this;
+
   /// Réglages propres à ce design.
   List<DesignOption> get options => [
     for (final o in DesignOption.values)

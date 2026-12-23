@@ -24,6 +24,10 @@ final class SaloonAudio implements RoomAudio {
   int _next = 0;
   AudioPlayer? _musicPlayer;
   RoomMusic? _music;
+
+  /// Morceau lancé sur le lecteur (`null` : arrêté ou son coupé).
+  RoomMusic? _playing;
+  static const _musicLevel = 0.8;
   double _speed = 1;
   Future<void> _queue = Future.value();
   bool _disposed = false;
@@ -61,9 +65,19 @@ final class SaloonAudio implements RoomAudio {
     );
   }
 
+  /// Le réglage du son a changé : la musique en cours suit tout de suite.
+  void refresh() {
+    if (_music != null) _start(_music, _speed);
+  }
+
   @override
   void music(RoomMusic? music, {double speed = 1}) {
-    if (_disposed || music == _music && speed == _speed) return;
+    if (music == _music && speed == _speed) return;
+    _start(music, speed);
+  }
+
+  void _start(RoomMusic? music, double speed) {
+    if (_disposed) return;
     _music = music;
     _speed = speed;
     // À la suite : un arrêt ne doit pas doubler le départ suivant.
@@ -73,6 +87,11 @@ final class SaloonAudio implements RoomAudio {
         final level = volume();
         if (music != _music) return;
         final player = _musicPlayer ??= _player();
+        if (music == _playing && level != null) {
+          await player.setVolume(level * _musicLevel);
+          return;
+        }
+        _playing = level == null ? null : music;
         await player.stop();
         if (music == null || level == null) return;
         await player.setReleaseMode(
@@ -80,7 +99,7 @@ final class SaloonAudio implements RoomAudio {
         );
         await player.play(
           AssetSource('sounds/${music.file}'),
-          volume: level * 0.8,
+          volume: level * _musicLevel,
         );
         if (speed != 1) await player.setPlaybackRate(speed);
       }),
@@ -104,6 +123,15 @@ final saloonAudioProvider = Provider.autoDispose<RoomAudio>((ref) {
       ref.read(ringerModeProvider),
     ),
   );
-  ref.onDispose(audio.dispose);
+  ref
+    ..listen(settingsProvider, (before, after) {
+      if (before?.soundOn != after.soundOn ||
+          before?.volume != after.volume ||
+          before?.muteWithRinger != after.muteWithRinger) {
+        audio.refresh();
+      }
+    })
+    ..listen(ringerModeProvider, (_, _) => audio.refresh())
+    ..onDispose(audio.dispose);
   return audio;
 });

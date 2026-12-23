@@ -4,6 +4,7 @@ import 'backdrop.dart';
 import 'creatures.dart';
 import 'hero.dart';
 import 'people.dart';
+import 'people_gestures.dart';
 import 'pixel_props.dart';
 import 'raster.dart';
 import 'room_acts.dart';
@@ -138,10 +139,15 @@ final class RoomScene {
     if (!calm) drawMotes(g, plan, now);
     _slots(g);
     for (final i in _order) {
-      if (!off(i)) drawArms(g, plan, s, i);
-    }
-    if (acts.reply case final r? when now - r.at < 1.8 && !off(r.seat)) {
-      drawReply(g, plan, s, r.seat, mood, t: now - r.at);
+      if (off(i)) continue;
+      final seen = acts.seen[i];
+      if (seen == null) {
+        drawArms(g, plan, s, i);
+        continue;
+      }
+      final t = now - seen.at;
+      drawArms(g, plan, s, i, busy: busyHands(plan, s, i, seen.gesture, t));
+      _seenGesture(g, s, i, acts, now, GesturePart.arm);
     }
     for (final i in _order) {
       if (!off(i)) _hiddenCards(g, s, i);
@@ -173,6 +179,9 @@ final class RoomScene {
     for (final (n, i) in _order.where((i) => !off(i)).indexed) {
       _blindMark(g, s, i, taken, taken[n]);
     }
+    for (final i in _order) {
+      if (!off(i)) _seenGesture(g, s, i, acts, now, GesturePart.hand);
+    }
     if (s.pot > 0) drawPlate(g, 'POT', '${s.pot}', plan.cx, plan.potY + 1);
     for (final i in _order) {
       if (s.poses[i].peek <= 0.4 || off(i)) continue;
@@ -197,6 +206,28 @@ final class RoomScene {
     }
     _showTimer(g, s);
     _banner(g, s, now, calm: calm);
+  }
+
+  void _seenGesture(
+    Raster g,
+    SceneState s,
+    int i,
+    RoomActs acts,
+    double now,
+    GesturePart part,
+  ) {
+    final seen = acts.seen[i];
+    if (seen == null) return;
+    drawSeenGesture(
+      g,
+      plan,
+      s,
+      i,
+      seen.gesture,
+      t: now - seen.at,
+      calm: look.calm,
+      part: part,
+    );
   }
 
   int get _boardX => px(plan.cx - (plan.cardW * 5 + _gap * 4) / 2);

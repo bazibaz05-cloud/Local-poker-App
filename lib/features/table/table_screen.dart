@@ -48,6 +48,7 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       isHost: session.isHost,
       connection: view.status,
       looking: view.looking,
+      gestures: view.gestures,
       signals: view.signals,
     );
   }
@@ -60,6 +61,7 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       gameOver: host.gameOver,
       isHost: true,
       looking: host.looking,
+      gestures: host.gestures,
     );
   }
   return null;
@@ -83,7 +85,10 @@ class TableScreen extends ConsumerWidget {
     final host = ref.watch(hostViewProvider);
     final haptics = ref.watch(settingsProvider.select((s) => s.vibrationsOn));
     final reduced = ref.watch(settingsProvider.select((s) => s.reducedMotion));
-    final design = ref.watch(settingsProvider.select((s) => s.design));
+    final beginner = ref.watch(beginnerDesignsProvider);
+    final design = ref
+        .watch(settingsProvider.select((s) => s.design))
+        .allowed(beginnerDesigns: beginner);
     final choices = ref.watch(settingsProvider.select((s) => s.designChoices));
     final ui = tableUiOf(session, view, host);
     final controller = ref.read(sessionProvider.notifier);
@@ -133,6 +138,7 @@ class TableScreen extends ConsumerWidget {
         quit: onQuit,
         reconnectWifi: controller.reconnectWifi,
         look: controller.look,
+        gesture: controller.gesture,
         showHand: controller.showHand,
         chooseDesign: () =>
             unawaited(Navigator.of(context).pushNamed(Routes.design)),
@@ -156,11 +162,14 @@ final class TableCommands {
     required this.quit,
     this.reconnectWifi,
     this.look = _ignoreLook,
+    this.gesture = _ignoreGesture,
     this.showHand = _ignoreShow,
     this.chooseDesign,
   });
 
   static void _ignoreLook({required bool looking}) {}
+
+  static bool _ignoreGesture(TableGesture gesture) => false;
 
   static bool _ignoreShow(int handNumber) => false;
 
@@ -205,6 +214,9 @@ final class TableCommands {
 
   /// Je regarde mes cartes, ou j'arrête (les autres voient un œil).
   final void Function({required bool looking}) look;
+
+  /// Fait un geste, vu par toute la table.
+  final bool Function(TableGesture gesture) gesture;
 
   /// Montre mes cartes de la main terminée.
   final bool Function(int handNumber) showHand;

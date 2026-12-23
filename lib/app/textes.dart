@@ -205,6 +205,10 @@ abstract final class Textes {
   static const vibrations = 'Vibrations';
   static const reducedMotion = 'Animations réduites';
   static const reducedMotionHint = 'Moins de mouvement à l’écran';
+  static const tryOutSound = 'Essayer le son';
+  static const muteWithRinger = 'Suivre le mode silencieux';
+  static const muteWithRingerHint =
+      'Coupe les sons du jeu quand le téléphone est en silencieux ou en vibreur.';
   static const allSoundsHere = 'Tous les sons sur ce téléphone';
   static const allSoundsHereHint =
       'Sinon, chaque téléphone ne joue que ses propres sons, et l’hôte les '
@@ -238,6 +242,21 @@ abstract final class Textes {
 
   /// Design en cours.
   static const designInUse = 'Choisi';
+
+  /// Design interdit par l'hôte.
+  static const designBlocked = 'Désactivé par l’hôte de cette table';
+
+  /// Réglage de l'hôte.
+  static const beginnerDesigns = 'Autoriser les designs débutant';
+
+  /// Explication de [beginnerDesigns].
+  static const beginnerDesignsHint =
+      'Débutant affiche les chances de gagner, Débutant light donne des '
+      'indices. Sans cette option, personne ne peut les utiliser à cette '
+      'table.';
+
+  /// Nom court de [beginnerDesigns], dans le salon.
+  static const beginnerDesignsShort = 'Designs débutant';
 
   /// Nom et description de chaque design.
   static const designClassic = 'Classique';

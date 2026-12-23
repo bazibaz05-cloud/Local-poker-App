@@ -20,6 +20,7 @@ final class TableUi {
     this.isHost = false,
     this.connection = ConnectionStatus.connected,
     this.looking = const {},
+    this.gestures = const {},
     this.signals = false,
   });
 
@@ -61,6 +62,9 @@ final class TableUi {
 
   /// Sièges des joueurs qui regardent leurs cartes.
   final Set<int> looking;
+
+  /// Dernier geste de chaque siège.
+  final Map<int, SeatGesture> gestures;
 
   /// L'hôte comprend les regards et les cartes montrées par choix.
   final bool signals;

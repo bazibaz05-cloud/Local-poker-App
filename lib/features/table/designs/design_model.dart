@@ -8,6 +8,7 @@ import '../../../app/settings/table_design.dart';
 import '../../../app/textes.dart';
 import '../../../network/network.dart';
 import '../bet_sizing.dart';
+import '../gesture_watch.dart';
 import '../seat_layout.dart';
 import '../table_screen.dart';
 import '../table_ui.dart';
@@ -141,6 +142,7 @@ final class DesignModel {
     this.showChoice = ShowChoice.none,
     this.levelUp,
     this.reducedMotion = false,
+    this.gestures = const {},
   });
 
   /// État de la table.
@@ -151,6 +153,9 @@ final class DesignModel {
 
   /// Dernière action de chaque siège.
   final SeatSays says;
+
+  /// Geste en cours de chaque siège.
+  final Map<int, TableGesture> gestures;
 
   /// Commandes du design.
   final DesignActions actions;
@@ -246,6 +251,7 @@ final class DesignModel {
     if (s.status == SeatStatus.eliminated) return Textes.eliminated;
     if (!s.connected) return Textes.offline;
     if (s.absent) return Textes.away;
+    if (gestures[s.seat] case final g?) return gestureLabel(g);
     final won = ui.winnings[s.seat];
     if (ended && won != null) return '+ ${chips(won)}';
     if (ended && !isOut(s)) {

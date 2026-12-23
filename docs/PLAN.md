@@ -64,7 +64,7 @@ Vous m'avez demandé de signaler ce qui ne peut pas être fait exactement comme 
 | C6 | **Repli IP/port et chiffrement** : sans QR, le client ne connaît pas la clé publique de l'hôte, ce qui casse l'authentification de l'hôte prévue par le QR. | J'ajoute un message **`HELLO`** en clair, envoyé par l'hôte à l'ouverture de chaque connexion, qui contient sa clé publique, plus un **code de vérification** de 8 caractères affiché sur l'écran de l'hôte (empreinte SHA-256 de la clé et de l'identifiant de table). En saisie manuelle, le joueur tape IP, port et code, et le client vérifie l'empreinte avant d'envoyer quoi que ce soit. |
 | C7 | **Transport** : `ws://` sans TLS, car on ne peut pas avoir de certificat sans infrastructure. | La confidentialité et l'intégrité sont assurées par la couche AES-GCM applicative. Seule l'enveloppe externe (version, table, numéro de séquence) circule en clair. |
 | C8 | **Sons** : iOS ne lit pas nativement le format **OGG**. | Fichiers **WAV** uniquement. |
-| C9 | **Mode silencieux** : sur iOS, la catégorie audio « ambient » le respecte toute seule. Sur Android, le mode silencieux ne coupe pas le volume « média » utilisé par `audioplayers`. | Un petit canal natif Android lit le mode sonnerie et suit ses changements. En mode silencieux ou vibreur, les sons sont coupés. |
+| C9 | **Mode silencieux** : sur iOS, la catégorie audio « ambient » le respecte toute seule. Sur Android, le mode silencieux ne coupe pas le volume « média » utilisé par `audioplayers`. | Un petit canal natif Android lit le mode sonnerie et suit ses changements. En mode silencieux ou vibreur, les sons sont coupés. **Modifié depuis** : seulement si le joueur active « Suivre le mode silencieux ». |
 | C10 | **Écho** : 8 téléphones posés sur la même table qui jouent tous le même son forment un écho désagréable. | « Sons répartis » par défaut (décision D8). |
 | C11 | **Arrière-plan et plantage** : une appli mise en arrière-plan perd ses sockets. Si l'appli de l'hôte est tuée, la partie, gardée en mémoire, est perdue en V1. | Les clients se reconnectent automatiquement au retour au premier plan grâce à leur jeton. Plus tard, l'hôte pourrait sauvegarder la partie entre deux mains (hors V1). |
 | C12 | **Scanner QR hors ligne** : sur Android, `mobile_scanner` peut utiliser un modèle ML Kit téléchargé par les Play Services. | On garde le modèle **embarqué** (le comportement par défaut), donc aucun téléchargement à l'exécution. |
@@ -622,8 +622,8 @@ fixe.
   sur Android.
 - **iOS** : catégorie audio `ambient`, qui respecte le bouton silencieux et se mélange à la
   musique.
-- **Android** : sons coupés si le téléphone est en mode silencieux ou vibreur (canal natif,
-  C9).
+- **Android** : sons coupés en mode silencieux ou vibreur (canal natif, C9), seulement si le
+  joueur l'a demandé dans les réglages.
 - **Sons répartis** (décision D8) :
   - les sons d'un joueur (ses mises, check, fold, all-in, gain) sortent sur **son**
     téléphone ;

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/session/session_controller.dart';
 import '../../app/settings/settings_controller.dart';
 import '../../app/settings/table_design.dart';
 import '../../app/textes.dart';
@@ -17,6 +18,8 @@ class DesignScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final settings = ref.watch(settingsProvider);
     final controller = ref.read(settingsProvider.notifier);
+    final beginner = ref.watch(beginnerDesignsProvider);
+    final current = settings.design.allowed(beginnerDesigns: beginner);
     return Scaffold(
       appBar: AppBar(title: const Text(Textes.designTitle)),
       body: ListView(
@@ -32,7 +35,8 @@ class DesignScreen extends ConsumerWidget {
           for (final design in TableDesign.values)
             _DesignCard(
               design: design,
-              selected: settings.design == design,
+              selected: current == design,
+              blocked: design.helpsBeginners && !beginner,
               choices: settings.designChoices,
               onSelect: () =>
                   controller.update((s) => s.copyWith(design: design)),
@@ -52,6 +56,7 @@ class _DesignCard extends StatelessWidget {
   const _DesignCard({
     required this.design,
     required this.selected,
+    required this.blocked,
     required this.choices,
     required this.onSelect,
     required this.onChoice,
@@ -59,6 +64,9 @@ class _DesignCard extends StatelessWidget {
 
   final TableDesign design;
   final bool selected;
+
+  /// Interdit par l'hôte de la table en cours.
+  final bool blocked;
   final DesignChoices choices;
   final VoidCallback onSelect;
   final void Function(DesignOption option, int index) onChoice;
@@ -79,7 +87,7 @@ class _DesignCard extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: selected ? null : onSelect,
+          onTap: selected || blocked ? null : onSelect,
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Column(
@@ -116,6 +124,8 @@ class _DesignCard extends StatelessWidget {
                                 Text(Textes.designInUse),
                               ],
                             )
+                          else if (blocked)
+                            const Text(Textes.designBlocked)
                           else
                             FilledButton(
                               onPressed: onSelect,

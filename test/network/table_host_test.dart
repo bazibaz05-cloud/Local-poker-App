@@ -377,6 +377,49 @@ void main() {
       expect(old.of(MessageType.looking), isEmpty);
     });
 
+    test('gestes : vus par toute la table, sans pouvoir la submerger', () {
+      final h = _headsUp();
+      final alice = h.links['Alice']!;
+      final bob = h.links['Bob']!;
+      JsonMap gesture(TableGesture g) => GesturePayload(gesture: g).toJson();
+      h.send('Alice', MessageType.gesture, gesture(TableGesture.smoke));
+      for (final link in [alice, bob]) {
+        final seen = GesturedPayload.fromJson(link.last(MessageType.gestured)!);
+        expect(seen.seat, h.seatOf('Alice'));
+        expect(seen.gesture, TableGesture.smoke);
+      }
+      // Trop tôt : ignoré pour Alice, pas pour Bob.
+      h
+        ..send('Alice', MessageType.gesture, gesture(TableGesture.wave))
+        ..send('Bob', MessageType.gesture, gesture(TableGesture.thumb));
+      expect(bob.of(MessageType.gestured), hasLength(2));
+      h
+        ..advance(h.host.timings.gestureGap)
+        ..send('Alice', MessageType.gesture, gesture(TableGesture.wave));
+      expect(bob.of(MessageType.gestured), hasLength(3));
+      expect(h.host.gestures[h.seatOf('Alice')]!.gesture, TableGesture.wave);
+      // Geste d'une version plus récente : ignoré sans erreur.
+      h
+        ..advance(h.host.timings.gestureGap)
+        ..send('Alice', MessageType.gesture, {'gesture': 'pirouette'});
+      expect(bob.of(MessageType.gestured), hasLength(3));
+      expect(alice.errors, isEmpty);
+      expect(alice.closed, isFalse);
+    });
+
+    test('gestes : rien dans le salon, ni à une appli qui les ignore', () {
+      final h = HostHarness()..join('Alice');
+      final wave = const GesturePayload(gesture: TableGesture.wave).toJson();
+      h.send('Alice', MessageType.gesture, wave);
+      expect(h.links['Alice']!.of(MessageType.gestured), isEmpty);
+      final old = h.open('Vieux');
+      h.sendOn(old, MessageType.join, {'pseudo': 'Vieux'});
+      h.start();
+      h.send('Alice', MessageType.gesture, wave);
+      expect(h.links['Alice']!.of(MessageType.gestured), hasLength(1));
+      expect(old.of(MessageType.gestured), isEmpty);
+    });
+
     test('tapis avant la fin : cartes montrées, 1,5 s entre les tours', () {
       final h = _headsUp();
       final alice = h.links['Alice']!;

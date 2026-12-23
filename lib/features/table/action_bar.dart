@@ -134,10 +134,6 @@ class _ActionBarState extends State<ActionBar> {
   Widget _sizingPanel(BetSizing sizer) {
     final step = sizer.step(widget.bigBlind);
     final range = sizer.max - sizer.min;
-    final unit = widget.request.options.chipUnit <= 0
-        ? 1
-        : widget.request.options.chipUnit;
-    final divisions = range > 0 && range ~/ unit <= 400 ? range ~/ unit : null;
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(
@@ -185,19 +181,13 @@ class _ActionBarState extends State<ActionBar> {
               ),
               Expanded(
                 child: Slider(
-                  value: _amount.toDouble().clamp(
-                    sizer.min.toDouble(),
-                    sizer.max.toDouble(),
-                  ),
-                  min: sizer.min.toDouble(),
-                  max: sizer.max <= sizer.min
-                      ? sizer.min + 1.0
-                      : sizer.max.toDouble(),
-                  divisions: divisions,
+                  value: sizer.positionOf(_amount),
                   label: formatChips(_amount),
-                  semanticFormatterCallback: (v) =>
-                      '${formatChips(_sizer.clamp(v))} jetons',
-                  onChanged: range <= 0 ? null : _setAmount,
+                  semanticFormatterCallback: (t) =>
+                      '${formatChips(sizer.amountAt(t))} jetons',
+                  onChanged: range <= 0
+                      ? null
+                      : (t) => _setAmount(sizer.amountAt(t)),
                 ),
               ),
               IconButton.filledTonal(

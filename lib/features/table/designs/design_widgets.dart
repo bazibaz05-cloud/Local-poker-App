@@ -495,8 +495,6 @@ class AmountSlider extends StatelessWidget {
     final request = model.request;
     if (request == null) return const SizedBox.shrink();
     final sizer = BetSizing(request.options);
-    final low = sizer.min.toDouble();
-    final high = max(low + 1, sizer.max.toDouble());
     return SliderTheme(
       data: SliderThemeData(
         activeTrackColor: color,
@@ -506,12 +504,12 @@ class AmountSlider extends StatelessWidget {
         trackHeight: 6,
       ),
       child: Slider(
-        value: model.amount.toDouble().clamp(low, high),
-        min: low,
-        max: high,
-        semanticFormatterCallback: (v) =>
-            '${model.chips(sizer.clamp(v))} jetons',
-        onChanged: sizer.max <= sizer.min ? null : model.actions.setAmount,
+        value: sizer.positionOf(model.amount),
+        semanticFormatterCallback: (t) =>
+            '${model.chips(sizer.amountAt(t))} jetons',
+        onChanged: sizer.max <= sizer.min
+            ? null
+            : (t) => model.actions.setAmount(sizer.amountAt(t)),
       ),
     );
   }

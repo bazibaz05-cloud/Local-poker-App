@@ -23,6 +23,19 @@ void main() {
       expect(read.designChoices[DesignOption.felt], 0);
     });
 
+    test('l’hôte peut interdire les deux designs débutant', () {
+      for (final d in TableDesign.values) {
+        expect(d.allowed(beginnerDesigns: true), d);
+      }
+      expect(
+        [
+          for (final d in TableDesign.values)
+            if (d.allowed(beginnerDesigns: false) != d) d,
+        ],
+        [TableDesign.debutant, TableDesign.debutantLight],
+      );
+    });
+
     test('un enregistrement abîmé redonne les valeurs de départ', () {
       final read = AppSettings.fromJson(const {
         'design': 'inconnu',

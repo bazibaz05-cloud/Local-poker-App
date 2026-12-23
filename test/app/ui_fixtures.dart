@@ -76,6 +76,7 @@ TableUi uiOf(
     gameOver: m.gameOver,
     isHost: isHost,
     looking: m.looking,
+    gestures: m.gestures,
     signals: m.joinAck?.signals ?? false,
   );
 }

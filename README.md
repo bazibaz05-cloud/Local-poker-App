@@ -53,7 +53,7 @@ rejoignent en scannant un QR code.
   mises, de ramassage et de gains, retournement des cartes du tableau, halo des joueurs à
   tapis. Les animations peuvent être réduites dans les réglages (ou suivent le réglage système).
 - **Sons et vibrations** : bips de remplacement générés (aucun fichier téléchargé), répartis
-  entre les téléphones pour éviter l'écho, coupés en mode silencieux ; vibrations au tour du
+  entre les téléphones pour éviter l'écho, réglés par le volume « média » ; vibrations au tour du
   joueur et pendant le décompte.
 - **Accessibilité** : libellés pour TalkBack et VoiceOver (cartes, sièges, montants, actions),
   texte agrandi pris en charge (plafonné à 130 % à la table pour garder la disposition).
@@ -155,7 +155,8 @@ flutter run -d linux
 ### Pendant la partie
 
 - Appui long sur vos cartes pour les voir ; boutons « Se coucher », « Parole », « Suivre »,
-  « Relancer » avec un curseur et des raccourcis de mise, « Tapis ».
+  « Relancer » avec un curseur et des raccourcis de mise, « Tapis ». Le curseur est
+  logarithmique : fin sur les petites mises, rapide vers les grosses.
 - L'anneau autour d'un joueur montre son temps restant ; « Banque de temps » s'affiche sous vos
   cartes quand elle est disponible ou en cours.
 - Après deux temps dépassés, un joueur est « Absent » : ses actions sont jouées
@@ -181,13 +182,20 @@ son propre téléphone : des joueurs avec des designs différents jouent à la m
 
 Dans ces designs, on maintient ses cartes pour les voir ; les autres voient alors un œil près du
 pseudo. Les options de chaque design (couleurs, montants en jetons ou en grosses blinds, cartes à
-quatre couleurs…) sont sur le même écran. Les jeux avec le décor du réaliste et ses statistiques
+quatre couleurs…) sont sur le même écran. Les objets du décor du réaliste et ses statistiques
 restent sur le téléphone du joueur.
+
+Les gestes faits dans le réaliste (pouce, salut, tambouriner, jeton, applaudir, poing, cigare,
+whisky) sont vus par toute la table : dessinés dans le réaliste, écrits près du pseudo dans les
+autres designs. À la création de la table, l'hôte peut interdire les designs Débutant et Débutant
+light à tout le monde ; ceux qui les avaient choisis passent en Minimaliste. Ces deux points
+demandent la même version de l'appli sur tous les téléphones.
 
 ### Réglages
 
-Sons et volume, vibrations, « Animations réduites », « Tous les sons sur ce téléphone ». Par
-défaut, chaque téléphone ne joue que ses propres sons (ses mises, son minuteur) et l'hôte joue
+Sons et volume (avec un bouton d'essai), vibrations, « Animations réduites », « Tous les sons sur
+ce téléphone ». Sur Android, l'appli s'entend aussi en mode silencieux ou vibreur, sauf si « Suivre
+le mode silencieux » est activé. Par défaut, chaque téléphone ne joue que ses propres sons (ses mises, son minuteur) et l'hôte joue
 les sons de la table (distribution, tableau, gains), pour éviter l'écho de 8 téléphones posés
 côte à côte.
 
@@ -289,7 +297,8 @@ dans [`docs/PLAN.md`](docs/PLAN.md), section des contraintes (C1 à C13).
 - **Transport** : `ws://` sans TLS (aucun certificat possible sans infrastructure). La
   confidentialité et l'intégrité viennent du chiffrement AES-GCM de chaque message.
 - **Sons** : WAV et MP3 (iOS ne lit pas l'OGG). Sur Android, le mode silencieux ou vibreur
-  coupe les sons de l'appli grâce à un petit canal natif.
+  ne coupe les sons que si le joueur l'a demandé (petit canal natif). Sur iPhone, le bouton
+  silencieux les coupe toujours.
 - **Plantage de l'hôte** : la partie est gardée en mémoire sur le téléphone de l'hôte. Si son
   appli est tuée, la partie est perdue (une sauvegarde entre deux mains est une évolution
   possible).

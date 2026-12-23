@@ -9,6 +9,7 @@ import '../../../network/network.dart';
 import '../bet_sizing.dart';
 import '../effects/table_cues.dart';
 import '../effects/table_plan.dart';
+import '../gesture_watch.dart';
 import '../table_screen.dart';
 import '../table_ui.dart';
 import 'design_model.dart';
@@ -272,22 +273,26 @@ class _DesignHostState extends State<DesignHost>
   }
 
   @override
-  Widget build(BuildContext context) => widget.builder(
-    context,
-    DesignModel(
-      ui: widget.ui,
-      choices: widget.choices,
-      says: _says,
-      actions: this,
-      commands: widget.commands,
-      clock: _clock,
-      looking: _looking,
-      seen: _seen,
-      sizing: _sizing,
-      amount: _amount,
-      showChoice: _choice,
-      levelUp: _levelUp,
-      reducedMotion: widget.reducedMotion,
+  Widget build(BuildContext context) => GestureWatch(
+    gestures: widget.ui.gestures,
+    builder: (context, gestures) => widget.builder(
+      context,
+      DesignModel(
+        gestures: gestures,
+        ui: widget.ui,
+        choices: widget.choices,
+        says: _says,
+        actions: this,
+        commands: widget.commands,
+        clock: _clock,
+        looking: _looking,
+        seen: _seen,
+        sizing: _sizing,
+        amount: _amount,
+        showChoice: _choice,
+        levelUp: _levelUp,
+        reducedMotion: widget.reducedMotion,
+      ),
     ),
   );
 }
