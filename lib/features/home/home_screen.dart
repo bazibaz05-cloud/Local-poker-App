@@ -9,6 +9,7 @@ import '../../app/session/session_controller.dart';
 import '../../app/settings/settings_controller.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/desktop.dart';
 import '../../network/network.dart';
 import '../table/cards/playing_card.dart';
 
@@ -64,7 +65,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
                 const SizedBox(height: 14),
                 FilledButton.tonalIcon(
-                  icon: const Icon(Icons.qr_code_scanner),
+                  icon: Icon(isDesktop ? Icons.login : Icons.qr_code_scanner),
                   label: const Text(Textes.joinTable),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size(64, minActionButtonHeight),

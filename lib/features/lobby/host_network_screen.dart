@@ -9,6 +9,7 @@ import '../../app/session/host_session.dart';
 import '../../app/session/session_controller.dart';
 import '../../app/settings/settings_controller.dart';
 import '../../app/textes.dart';
+import '../../app/widgets/desktop.dart';
 import '../../network/network.dart';
 import '../../platform/local_address.dart';
 import '../../platform/platform_error.dart';
@@ -263,6 +264,10 @@ class _HostNetworkScreenState extends ConsumerState<HostNetworkScreen> {
                     ],
                   ),
                 ),
+            ],
+            if (isDesktop) ...[
+              const SizedBox(height: 16),
+              Text(Textes.desktopHostHint, style: theme.textTheme.bodyMedium),
             ],
             if (_error case final error?) ...[
               const SizedBox(height: 16),

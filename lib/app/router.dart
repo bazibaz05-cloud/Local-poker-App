@@ -9,6 +9,7 @@ import '../features/lobby/join_screen.dart';
 import '../features/lobby/manual_join_screen.dart';
 import '../features/lobby/scan_screen.dart';
 import 'settings/settings_screen.dart';
+import 'widgets/desktop.dart';
 
 /// Routes nommées (Navigator, sans paquet de routage).
 abstract final class Routes {
@@ -43,18 +44,20 @@ abstract final class Routes {
   static Route<Object?>? onGenerateRoute(RouteSettings settings) {
     final Widget page = switch (settings.name) {
       home => const HomeScreen(),
-      create => const CreateTableScreen(),
-      hostNetwork => HostNetworkScreen(
-        draft: settings.arguments! as TableDraft,
+      create => const DesktopColumn(child: CreateTableScreen()),
+      hostNetwork => DesktopColumn(
+        child: HostNetworkScreen(draft: settings.arguments! as TableDraft),
       ),
+      // Un ordinateur ne scanne pas de QR code : saisie directe.
+      join when isDesktop => const DesktopColumn(child: ManualJoinScreen()),
       join => const JoinScreen(),
       scan => const ScanScreen(),
-      manual => ManualJoinScreen(
-        initial: settings.arguments as ManualJoinArgs?,
+      manual => DesktopColumn(
+        child: ManualJoinScreen(initial: settings.arguments as ManualJoinArgs?),
       ),
       session => const SessionScreen(),
-      Routes.settings => const SettingsScreen(),
-      design => const DesignScreen(),
+      Routes.settings => const DesktopColumn(child: SettingsScreen()),
+      design => const DesktopColumn(child: DesignScreen()),
       _ => const HomeScreen(),
     };
     return MaterialPageRoute<Object?>(settings: settings, builder: (_) => page);

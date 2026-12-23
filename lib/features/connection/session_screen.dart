@@ -7,6 +7,7 @@ import '../../app/router.dart';
 import '../../app/session/client_view.dart';
 import '../../app/session/session_controller.dart';
 import '../../app/textes.dart';
+import '../../app/widgets/desktop.dart';
 import '../../app/widgets/dialogs.dart';
 import '../../network/network.dart';
 import '../lobby/lobby_view.dart';
@@ -144,25 +145,27 @@ class SessionScreen extends ConsumerWidget {
       },
       child: page == SessionPage.table
           ? body
-          : Scaffold(
-              appBar: title == null
-                  ? null
-                  : AppBar(
-                      title: Text(title),
-                      automaticallyImplyLeading: false,
-                      actions: [
-                        if (page == SessionPage.lobby)
-                          TextButton(
-                            onPressed: () => unawaited(quit()),
-                            child: Text(
-                              session.isHost
-                                  ? Textes.closeTable
-                                  : Textes.leaveTable,
+          : DesktopColumn(
+              child: Scaffold(
+                appBar: title == null
+                    ? null
+                    : AppBar(
+                        title: Text(title),
+                        automaticallyImplyLeading: false,
+                        actions: [
+                          if (page == SessionPage.lobby)
+                            TextButton(
+                              onPressed: () => unawaited(quit()),
+                              child: Text(
+                                session.isHost
+                                    ? Textes.closeTable
+                                    : Textes.leaveTable,
+                              ),
                             ),
-                          ),
-                      ],
-                    ),
-              body: SafeArea(child: body),
+                        ],
+                      ),
+                body: SafeArea(child: body),
+              ),
             ),
     );
     return SessionEffects(
@@ -210,7 +213,7 @@ class SessionScreen extends ConsumerWidget {
       title: Textes.stepWifi(attempt.ssid ?? ''),
       message:
           '${attempt.wifiError ?? ''}\n\nVous pouvez aussi rejoindre ce '
-          'Wi-Fi depuis les réglages du téléphone, puis revenir ici.',
+          'Wi-Fi depuis les réglages de l’appareil, puis revenir ici.',
       actions: [
         (
           label: Textes.retry,

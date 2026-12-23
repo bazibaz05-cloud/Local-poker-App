@@ -17,6 +17,7 @@ import '../../app/sound/saloon_audio.dart';
 import '../../app/sound/sound_service.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
+import '../../app/widgets/desktop.dart';
 import '../../network/network.dart';
 import '../connection/session_effects.dart';
 import 'action_bar.dart';
@@ -105,37 +106,40 @@ class TableScreen extends ConsumerWidget {
     }
 
     final store = ref.read(localStoreProvider);
-    final body = TableBody(
-      ui: ui,
+    final body = DesktopTableZoom(
       design: design,
-      choices: choices,
-      haptics: haptics,
-      reducedMotion: reduced,
-      onSound: onSound,
-      saloon: SaloonServices(
-        audio: design == TableDesign.realiste
-            ? ref.watch(saloonAudioProvider)
-            : null,
-        loadStats: () => readJsonObject(store, _statsKey),
-        saveStats: (json) =>
-            unawaited(store.write(_statsKey, jsonEncode(json))),
-      ),
-      alert: session.alert,
-      commands: TableCommands(
-        act: controller.act,
-        pause: controller.pause,
-        resume: controller.resume,
-        sitBack: controller.sitBack,
-        retry: controller.retryNow,
-        newGame: controller.startGame,
-        settings: () =>
-            unawaited(Navigator.of(context).pushNamed(Routes.settings)),
-        quit: onQuit,
-        reconnectWifi: controller.reconnectWifi,
-        look: controller.look,
-        showHand: controller.showHand,
-        chooseDesign: () =>
-            unawaited(Navigator.of(context).pushNamed(Routes.design)),
+      child: TableBody(
+        ui: ui,
+        design: design,
+        choices: choices,
+        haptics: haptics,
+        reducedMotion: reduced,
+        onSound: onSound,
+        saloon: SaloonServices(
+          audio: design == TableDesign.realiste
+              ? ref.watch(saloonAudioProvider)
+              : null,
+          loadStats: () => readJsonObject(store, _statsKey),
+          saveStats: (json) =>
+              unawaited(store.write(_statsKey, jsonEncode(json))),
+        ),
+        alert: session.alert,
+        commands: TableCommands(
+          act: controller.act,
+          pause: controller.pause,
+          resume: controller.resume,
+          sitBack: controller.sitBack,
+          retry: controller.retryNow,
+          newGame: controller.startGame,
+          settings: () =>
+              unawaited(Navigator.of(context).pushNamed(Routes.settings)),
+          quit: onQuit,
+          reconnectWifi: controller.reconnectWifi,
+          look: controller.look,
+          showHand: controller.showHand,
+          chooseDesign: () =>
+              unawaited(Navigator.of(context).pushNamed(Routes.design)),
+        ),
       ),
     );
     return TableOrientation(design: design, child: body);
