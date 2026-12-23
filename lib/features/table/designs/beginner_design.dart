@@ -551,6 +551,7 @@ class _Tile extends StatelessWidget {
                                 width: width,
                                 radius: 5,
                                 back: _Stripes(theme.accent),
+                                style: model.ui.styleOf(seat.seat),
                               ),
                             ),
                       ],

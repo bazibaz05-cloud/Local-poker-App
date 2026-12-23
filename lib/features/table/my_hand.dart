@@ -4,6 +4,7 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../../app/textes.dart';
 import '../../app/theme.dart';
+import '../../network/protocol/player_style.dart';
 import 'cards/playing_card.dart';
 
 /// Meilleure main formée par mes cartes et le tableau (fonction pure,
@@ -24,11 +25,15 @@ class MyHand extends StatefulWidget {
     this.cardWidth = 64,
     this.haptics = true,
     this.onLook,
+    this.style,
     super.key,
   });
 
   /// Appelé quand je lève ou repose mes cartes.
   final void Function({required bool looking})? onLook;
+
+  /// Mon apparence, pour le dos des cartes.
+  final PlayerStyle? style;
 
   /// Mes cartes.
   final List<Card> cards;
@@ -96,6 +101,7 @@ class _MyHandState extends State<MyHand> {
                       card: _visible ? card : null,
                       width: widget.cardWidth,
                       dimmed: widget.folded && !_visible,
+                      style: widget.style,
                     ),
                   ),
                 ],

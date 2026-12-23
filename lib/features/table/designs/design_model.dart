@@ -148,6 +148,9 @@ final class DesignModel {
   /// État de la table.
   final TableUi ui;
 
+  /// Mon apparence, si je l'ai choisie.
+  PlayerStyle? get myStyle => ui.styleOf(ui.mySeat);
+
   /// Réglages des designs.
   final DesignChoices choices;
 

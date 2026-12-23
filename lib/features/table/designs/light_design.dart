@@ -6,6 +6,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../../app/settings/table_design.dart';
 import '../../../app/textes.dart';
 import '../../../network/network.dart';
+import '../../style/style_view.dart';
 import 'design_model.dart';
 import 'design_widgets.dart';
 import 'help/combos.dart';
@@ -429,16 +430,19 @@ class _Player extends StatelessWidget {
                             ],
                           ],
                         ),
-                        child: Text(
-                          seat.pseudo.characters.firstOrNull?.toUpperCase() ??
-                              '?',
-                          style: TextStyle(
-                            fontSize: size * 0.45,
-                            height: 1,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white,
+                        child: switch (model.ui.styleOf(seat.seat)) {
+                          final style? => FaceView(style, width: size * 0.76),
+                          null => Text(
+                            seat.pseudo.characters.firstOrNull?.toUpperCase() ??
+                                '?',
+                            style: TextStyle(
+                              fontSize: size * 0.45,
+                              height: 1,
+                              fontWeight: FontWeight.w600,
+                              color: Colors.white,
+                            ),
                           ),
-                        ),
+                        },
                       ),
                       if (model.table.buttonSeat == seat.seat)
                         Positioned(
@@ -822,6 +826,7 @@ class _Me extends StatelessWidget {
                               width: width,
                               radius: 9,
                               back: _Back(theme.accent),
+                              style: model.myStyle,
                             ),
                     ),
                 ],

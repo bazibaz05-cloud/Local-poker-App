@@ -152,7 +152,6 @@ class _RealisticDesignState extends State<RealisticDesign>
   }
 
   Props _props() => Props(
-    back: backColors[_choice(DesignOption.cardBack)],
     fourColors: _model.fourColors,
     denominations: [
       for (final c in _model.ui.config.chipSet.denominations) c.value,
@@ -299,7 +298,6 @@ class _RealisticDesignState extends State<RealisticDesign>
     _scale = scale;
     final look = (
       felt: _choice(DesignOption.felt),
-      back: _choice(DesignOption.cardBack),
       mood: Mood.values[_choice(DesignOption.mood)],
       calm: _calm,
     );

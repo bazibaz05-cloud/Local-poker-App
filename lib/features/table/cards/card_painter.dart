@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
 
 import '../../../app/theme.dart';
+import '../../style/style_view.dart';
 import 'suit_shapes.dart';
 
 /// Rapport largeur / hauteur d'une carte (format poker 63 × 88 mm).
@@ -13,7 +14,12 @@ const double cardAspectRatio = 63 / 88;
 /// Aucune image : la carte reste nette à toutes les tailles.
 class CardPainter extends CustomPainter {
   /// Crée le peintre. [card] `null` : dos de carte.
-  const CardPainter({this.card, this.dimmed = false, this.highlight});
+  const CardPainter({
+    this.card,
+    this.dimmed = false,
+    this.highlight,
+    this.back,
+  });
 
   /// Carte à dessiner, ou `null` pour le dos.
   final Card? card;
@@ -23,6 +29,9 @@ class CardPainter extends CustomPainter {
 
   /// Liseré coloré (carte de la main gagnante).
   final Color? highlight;
+
+  /// Dos personnalisé, en pixels.
+  final PixelSprite? back;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -37,7 +46,9 @@ class CardPainter extends CustomPainter {
         ..maskFilter = MaskFilter.blur(BlurStyle.normal, w * 0.04),
     );
     final c = card;
-    if (c == null) {
+    if (back case final back? when c == null) {
+      back.paint(canvas, Offset.zero & size);
+    } else if (c == null) {
       _paintBack(canvas, size, rect);
     } else {
       _paintFace(canvas, size, rect, c);
@@ -154,5 +165,6 @@ class CardPainter extends CustomPainter {
   bool shouldRepaint(CardPainter oldDelegate) =>
       oldDelegate.card != card ||
       oldDelegate.dimmed != dimmed ||
-      oldDelegate.highlight != highlight;
+      oldDelegate.highlight != highlight ||
+      oldDelegate.back != back;
 }

@@ -147,6 +147,8 @@ void main() {
     await tester.tap(find.text(Textes.settings));
     await tester.pumpAndSettle();
     await tester.scrollUntilVisible(find.text(Textes.reducedMotion), 200);
+    await tester.ensureVisible(find.text(Textes.reducedMotion));
+    await tester.pumpAndSettle();
     await tester.tap(find.text(Textes.reducedMotion));
     await tester.pump();
     final saved = jsonDecode(store.read(SettingsController.storageKey)!) as Map;

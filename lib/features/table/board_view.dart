@@ -6,6 +6,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../app/format.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
+import '../../network/protocol/player_style.dart';
 import 'cards/playing_card.dart';
 import 'chips/chip_painter.dart';
 
@@ -21,12 +22,16 @@ class BoardView extends StatelessWidget {
     this.cardWidth = 44,
     this.caption,
     this.flips = const {},
+    this.style,
     super.key,
   });
 
   /// Cartes en cours de retournement : indice → avancement (négatif avant
   /// le début : dos visible).
   final Map<int, double> flips;
+
+  /// Mon apparence, pour le dos des cartes du paquet.
+  final PlayerStyle? style;
 
   /// Texte affiché au-dessus des cartes à la place du pot (résultat de la
   /// main).
@@ -86,6 +91,7 @@ class BoardView extends StatelessWidget {
                     key: ValueKey('board-${board[i].code}'),
                     progress: flips[i],
                     width: cardWidth,
+                    style: style,
                     face: PlayingCardView(
                       card: board[i],
                       width: cardWidth,
@@ -134,6 +140,7 @@ class FlipCard extends StatelessWidget {
     required this.face,
     required this.width,
     this.progress,
+    this.style,
     super.key,
   });
 
@@ -143,6 +150,9 @@ class FlipCard extends StatelessWidget {
   /// Largeur de la carte.
   final double width;
 
+  /// Apparence qui donne le dos.
+  final PlayerStyle? style;
+
   /// Avancement du retournement (0 à 1), négatif avant le début, `null`
   /// hors animation (face visible).
   final double? progress;
@@ -151,7 +161,7 @@ class FlipCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final p = progress;
     if (p == null || p >= 1) return face;
-    if (p <= 0) return PlayingCardView(width: width);
+    if (p <= 0) return PlayingCardView(width: width, style: style);
     final angle = p * math.pi;
     final showFace = angle > math.pi / 2;
     final transform = Matrix4.identity()
@@ -160,7 +170,7 @@ class FlipCard extends StatelessWidget {
     return Transform(
       alignment: Alignment.center,
       transform: transform,
-      child: showFace ? face : PlayingCardView(width: width),
+      child: showFace ? face : PlayingCardView(width: width, style: style),
     );
   }
 }

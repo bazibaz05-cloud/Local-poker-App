@@ -61,6 +61,7 @@ TableUi uiOf(
   String pseudo, {
   bool isHost = false,
   int? messages,
+  Map<String, PlayerStyle>? styles,
 }) {
   final m = modelOf(h, pseudo, messages: messages);
   return TableUi(
@@ -77,6 +78,7 @@ TableUi uiOf(
     isHost: isHost,
     looking: m.looking,
     gestures: m.gestures,
+    styles: {...m.styles, ...?styles},
     signals: m.joinAck?.signals ?? false,
   );
 }

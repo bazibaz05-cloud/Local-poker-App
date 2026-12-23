@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../features/design/design_tile.dart';
+import '../../features/style/style_tile.dart';
 import '../sound/sfx.dart';
 import '../sound/sound_kind.dart';
 import '../sound/sound_service.dart';
@@ -35,6 +36,7 @@ class SettingsScreen extends ConsumerWidget {
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
           const DesignTile(),
+          const StyleTile(),
           const Divider(),
           SwitchListTile(
             title: const Text(Textes.sound),

@@ -21,6 +21,7 @@ final class TableUi {
     this.connection = ConnectionStatus.connected,
     this.looking = const {},
     this.gestures = const {},
+    this.styles = const {},
     this.signals = false,
     this.rebuys = false,
     this.rebuyAsks = const [],
@@ -68,6 +69,9 @@ final class TableUi {
   /// Dernier geste de chaque siège.
   final Map<int, SeatGesture> gestures;
 
+  /// Apparence choisie par chaque joueur, par identifiant.
+  final Map<String, PlayerStyle> styles;
+
   /// L'hôte comprend les regards et les cartes montrées par choix.
   final bool signals;
 
@@ -107,6 +111,13 @@ final class TableUi {
     }
     return null;
   }
+
+  /// Apparence choisie par le joueur du siège [seat], s'il l'a fait.
+  PlayerStyle? styleOf(int? seat) =>
+      seat == null ? null : styles[this.seat(seat)?.playerId];
+
+  /// Apparence du joueur du siège [seat], choisie ou par défaut.
+  PlayerStyle personOf(int seat) => styleOf(seat) ?? PlayerStyle.ofSeat(seat);
 
   /// Abattage de la main en cours, s'il a eu lieu.
   ShowdownPayload? get currentShowdown {

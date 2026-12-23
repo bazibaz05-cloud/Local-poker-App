@@ -13,6 +13,7 @@ import '../protocol/game_payloads.dart';
 import '../protocol/join_info.dart';
 import '../protocol/message.dart';
 import '../protocol/message_type.dart';
+import '../protocol/player_style.dart';
 import '../protocol/session_payloads.dart';
 import '../util/clock.dart';
 import '../util/json_fields.dart';
@@ -389,6 +390,21 @@ final class PokerClient {
         GesturePayload(gesture: gesture).toJson(),
       );
 
+  /// Mon apparence, `null` pour celle de mon siège. L'hôte la reçoit tout de
+  /// suite, et à chaque connexion.
+  PlayerStyle? get style => _style;
+  PlayerStyle? _style;
+  set style(PlayerStyle? value) {
+    if (value == _style) return;
+    _style = value;
+    _sendStyle();
+  }
+
+  void _sendStyle() {
+    if (!(model.joinAck?.styles ?? false)) return;
+    _sendMessage(MessageType.setStyle, SetStylePayload(style: _style).toJson());
+  }
+
   /// Montre mes cartes après la main [handNumber].
   bool showHand(int handNumber) =>
       signals &&
@@ -744,6 +760,8 @@ final class PokerClient {
     _startHeartbeat(attempt);
     _setStage(ConnectionStage.joined);
     _setStatus(ConnectionStatus.connected);
+    // Au retour, l'hôte peut avoir gardé un ancien choix.
+    if (_style != null || ack.reconnected) _sendStyle();
     _joining?.complete(ack);
     _joining = null;
   }

@@ -216,7 +216,7 @@ refusé.
 | `HELLO` | H → C, clair | `minV`, `maxV`, `tableId`, `hostPubKey` |
 | `JOIN` | C → H | `pseudo` (1 à 12 caractères), `appVersion`, `signals`, `gestures` |
 | `RECONNECT` | C → H | `playerToken`, `lastStateVersion`, `signals`, `gestures` |
-| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals`, `gestures`, `rebuys` |
+| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals`, `gestures`, `rebuys`, `styles` |
 | `LOBBY_STATE` | H → tous | `phase`, `players[]`, `maxPlayers`, `config`, `canStart`, `hostPlays` |
 | `START_GAME` | H → tous | `gameNumber`, `config`, `seats[]` |
 | `DEAL_PRIVATE` | H → 1 joueur | `handNumber`, `cards` (2 cartes) |
@@ -232,7 +232,8 @@ refusé.
 | `SHOW_HAND` **(ajout)** | C → H | `handNumber` : je montre mes cartes après la main (§5.11) |
 | `GESTURE` **(ajout)** | C → H | `gesture` : je fais un geste (§5.12) |
 | `GESTURED` **(ajout)** | H → tous | `seat`, `gesture` : geste d'un joueur (§5.12) |
-| `ASK_REBUY` **(ajout)** | C → H | vide : éliminé, je demande une nouvelle chance (§5.13) |
+| `ASK_REBUY` **(ajout)** | C → H | vide : éliminé, je demande une nouvelle chance (§5.14) |
+| `SET_STYLE` **(ajout)** | C → H | `style` : mon personnage, mes cartes et mes jetons (§5.13) |
 | `LEAVE` | C → H | vide : départ volontaire |
 | `PING` | C → H | `t0` (heure locale du client) |
 | `PONG` | H → C | `t0`, `hostTime` |
@@ -259,7 +260,7 @@ refusé.
 ```json
 { "playerId":"p1", "playerToken":"<base64url, 16 octets>", "reconnected":false,
   "config":{ … }, "hostTime":123456, "signals":true, "gestures":true,
-  "rebuys":true }
+  "rebuys":true, "styles":true }
 ```
 
 - `playerId` : `p1`, `p2`, … dans l'ordre d'arrivée, jamais réutilisé dans une table.
@@ -271,6 +272,7 @@ refusé.
 - `gestures` : même principe, pour `GESTURE` et `GESTURED`.
 - `rebuys` : cet hôte comprend `ASK_REBUY`. Faux s'il est absent : le client ne propose alors pas
   de nouvelle chance.
+- `styles` : cet hôte comprend `SET_STYLE`.
 - `config` : configuration de la table. `beginnerDesigns` (vrai s'il est absent) dit si les designs
   Débutant et Débutant light sont permis ; chaque appli applique ce choix à son écran :
 
@@ -293,6 +295,7 @@ refusé.
 - `phase` : `lobby` (salon), `playing` (partie en cours) ou `over` (partie terminée, une
   nouvelle peut être lancée).
 - `host` : ce joueur est le téléphone hôte (s'il joue).
+- `style` : apparence choisie par le joueur (§5.13), absente s'il n'a rien choisi.
 - `canStart` : au moins 2 joueurs et pas de partie en cours.
 - Les joueurs partis en cours de partie n'y figurent plus.
 
@@ -399,7 +402,19 @@ Gestes du design réaliste, sans effet sur le jeu : `thumb`, `wave`, `drum`, `ch
 - `GESTURED { "seat":2, "gesture":"smoke" }` : envoyé à tous, auteur compris. Rien n'est renvoyé à
   une reconnexion : un geste manqué est perdu.
 
-### 5.13 `ASK_REBUY` **(ajout)**
+### 5.13 `SET_STYLE` **(ajout)**
+
+Apparence d'un joueur, sans effet sur le jeu. `SET_STYLE { "style":{ "hat":3, "back":6 } }` : le
+client l'envoie après `JOIN_ACK`, puis à chaque changement, si l'hôte a annoncé `styles`. L'hôte la
+garde et la rediffuse dans `LOBBY_STATE`, y compris pendant la partie. Sans champ `style`, le joueur
+reprend l'apparence de son siège.
+
+- Clés : `skin`, `hair`, `hairColor`, `beard`, `accessory`, `hat`, `outfit`, `outfitColor`, `back`,
+  `backColor`, `chip`, `chipColor` (`StylePart`, `lib/network/protocol/player_style.dart`).
+- Chaque valeur est le rang d'un choix. Un choix absent, inconnu ou hors limites vaut 0 : une version
+  plus récente peut en ajouter à la fin sans gêner les anciennes.
+
+### 5.14 `ASK_REBUY` **(ajout)**
 
 Un joueur éliminé demande une nouvelle chance. L'hôte l'accepte d'un joueur présent, éliminé et non
 exclu, tant que la partie est en cours ou qu'elle vient de finir ; sinon il l'ignore.
@@ -441,7 +456,7 @@ exclu, tant que la partie est en cours ou qu'elle vient de finir ; sinon il l'ig
 - `turn` : siège qui doit parler et son échéance, absent sinon. En pause, `remainingMs` est
   figé.
 - `nextHandAt` : début de la main suivante, entre deux mains.
-- `rebuyAsks` : sièges qui attendent la réponse de l'hôte pour une nouvelle chance (§5.13), absent
+- `rebuyAsks` : sièges qui attendent la réponse de l'hôte pour une nouvelle chance (§5.14), absent
   s'il n'y en a pas.
 - `seat.cards` : cartes d'un siège **rendues publiques** par le moteur (tapis avant la
   rivière, §7.3), absent sinon.
@@ -706,7 +721,7 @@ extrémités, sans caractère de contrôle ; l'unicité ignore la casse (`Alice`
 | Abattage | toutes les mains en lice (D5) | seulement les gagnantes ; les autres au choix du joueur (`SHOW_HAND`, §5.11) |
 | Regards | non prévu | `LOOK` et `LOOKING`, seulement entre versions qui les comprennent (`signals`) |
 | Gestes | non prévu | `GESTURE` et `GESTURED`, seulement entre versions qui les comprennent (`gestures`) |
-| Recaves | aucune | nouvelle chance accordée par l'hôte (`ASK_REBUY`, §5.13), seulement si l'hôte la connaît (`rebuys`) |
+| Recaves | aucune | nouvelle chance accordée par l'hôte (`ASK_REBUY`, §5.14), seulement si l'hôte la connaît (`rebuys`) |
 | Exclusion | dans le salon | aussi en pleine partie, jetons partagés (§10.4) |
 | Fin de partie | `GAME_OVER` | `HAND_RESULT` → `TABLE_STATE` → `GAME_OVER` → `LOBBY_STATE (over)` ; une nouvelle partie peut être lancée |
 | Action tardive | `TEMPS_ECOULE` | aussi pour une action qui vise la dernière demande expirée du joueur (au lieu de `ACTION_PERIMEE`) |

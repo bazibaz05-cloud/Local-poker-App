@@ -10,6 +10,7 @@ import '../features/lobby/host_network_screen.dart';
 import '../features/lobby/join_screen.dart';
 import '../features/lobby/manual_join_screen.dart';
 import '../features/lobby/scan_screen.dart';
+import '../features/style/style_screen.dart';
 import 'settings/settings_screen.dart';
 import 'web/browser_link.dart';
 import 'widgets/desktop.dart';
@@ -46,6 +47,9 @@ abstract final class Routes {
   /// Historique des mains.
   static const history = '/history';
 
+  /// Personnage, cartes et jetons du joueur.
+  static const style = '/style';
+
   /// Dans un navigateur : la table du lien, sinon l'adresse de la page est
   /// celle de l'hôte et il ne manque que le code.
   static Widget _browserJoin() {
@@ -77,6 +81,7 @@ abstract final class Routes {
       Routes.settings => const DesktopColumn(child: SettingsScreen()),
       history => const DesktopColumn(child: HistoryScreen()),
       design => const DesktopColumn(child: DesignScreen()),
+      style => const DesktopColumn(child: StyleScreen()),
       _ => const HomeScreen(),
     };
     return MaterialPageRoute<Object?>(settings: settings, builder: (_) => page);

@@ -1,3 +1,4 @@
+import '../../network/protocol/player_style.dart';
 import '../sound/sound_kind.dart';
 import 'table_design.dart';
 
@@ -19,6 +20,7 @@ final class AppSettings {
     this.design = TableDesign.classique,
     this.designChoices = const DesignChoices(),
     this.mutedSounds = const {},
+    this.style,
   });
 
   /// Lit les réglages enregistrés (les valeurs absentes ou invalides
@@ -50,6 +52,10 @@ final class AppSettings {
         if (json['mutedSounds'] case final List<Object?> names)
           for (final kind in SoundKind.values)
             if (names.contains(kind.name)) kind,
+      },
+      style: switch (json['style']) {
+        final Map<String, Object?> style => PlayerStyle.fromJson(style),
+        _ => null,
       },
     );
   }
@@ -90,6 +96,10 @@ final class AppSettings {
   /// Familles de sons coupées.
   final Set<SoundKind> mutedSounds;
 
+  /// Mon personnage, mes cartes et mes jetons ; `null` tant que je n'ai rien
+  /// choisi.
+  final PlayerStyle? style;
+
   /// Copie modifiée.
   AppSettings copyWith({
     bool? soundOn,
@@ -104,6 +114,7 @@ final class AppSettings {
     TableDesign? design,
     DesignChoices? designChoices,
     Set<SoundKind>? mutedSounds,
+    PlayerStyle? Function()? style,
   }) => AppSettings(
     soundOn: soundOn ?? this.soundOn,
     volume: volume ?? this.volume,
@@ -117,6 +128,7 @@ final class AppSettings {
     design: design ?? this.design,
     designChoices: designChoices ?? this.designChoices,
     mutedSounds: mutedSounds ?? this.mutedSounds,
+    style: style == null ? this.style : style(),
   );
 
   /// Représentation JSON.
@@ -133,6 +145,7 @@ final class AppSettings {
     'design': design.name,
     'designChoices': designChoices.toJson(),
     'mutedSounds': [for (final kind in mutedSounds) kind.name],
+    'style': ?style?.toJson(),
   };
 
   @override
@@ -150,7 +163,8 @@ final class AppSettings {
       other.design == design &&
       other.designChoices == designChoices &&
       other.mutedSounds.length == mutedSounds.length &&
-      other.mutedSounds.containsAll(mutedSounds);
+      other.mutedSounds.containsAll(mutedSounds) &&
+      other.style == style;
 
   @override
   int get hashCode => Object.hash(
@@ -166,5 +180,6 @@ final class AppSettings {
     design,
     designChoices,
     Object.hashAllUnordered(mutedSounds),
+    style,
   );
 }

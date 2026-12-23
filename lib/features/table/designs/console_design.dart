@@ -6,6 +6,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../../../app/settings/table_design.dart';
 import '../../../app/textes.dart';
 import '../../../network/network.dart';
+import '../../style/style_view.dart';
 import 'design_model.dart';
 import 'design_widgets.dart';
 import 'minimal_design.dart';
@@ -230,6 +231,7 @@ class ConsoleDesign extends StatelessWidget {
                   width: width,
                   palette: p,
                   fourColors: model.fourColors,
+                  style: model.myStyle,
                 ),
               ),
               gap,
@@ -307,8 +309,12 @@ class PixelCard extends StatelessWidget {
     required this.width,
     required this.palette,
     this.fourColors = false,
+    this.style,
     super.key,
   });
+
+  /// Mon apparence, pour le dos.
+  final PlayerStyle? style;
 
   /// Carte, ou `null` pour le dos.
   final Card? card;
@@ -336,10 +342,13 @@ class PixelCard extends StatelessWidget {
             color: palette.backA,
             border: ConsolePalette.dark,
             pixel: pixel,
-            child: CustomPaint(
-              painter: PixelPattern.checker(palette.backA, palette.backB),
-              child: const SizedBox.expand(),
-            ),
+            child: switch (style) {
+              final style? => StyledBack(style),
+              null => CustomPaint(
+                painter: PixelPattern.checker(palette.backA, palette.backB),
+                child: const SizedBox.expand(),
+              ),
+            },
           ),
         ),
       );
@@ -508,7 +517,6 @@ class _Tile extends StatelessWidget {
     final turn = model.isTurn(seat.seat);
     final out = DesignModel.isOut(seat);
     final ink = turn ? palette.onTurn : palette.ink;
-    final (rows, colors) = PixelArt.face(seat.seat);
     final cards = seat.cards;
     return PixelBox(
       color: turn
@@ -527,7 +535,7 @@ class _Tile extends StatelessWidget {
               children: [
                 Opacity(
                   opacity: out ? 0.5 : 1,
-                  child: PixelImage(rows, colors: colors, width: face),
+                  child: FaceView(model.ui.personOf(seat.seat), width: face),
                 ),
                 SizedBox(width: 0.6 * em),
                 Expanded(

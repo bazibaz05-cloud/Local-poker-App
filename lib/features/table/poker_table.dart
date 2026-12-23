@@ -167,6 +167,7 @@ class PokerTable extends StatelessWidget {
                 highlight: highlight,
                 flips: f?.flips ?? const {},
                 cardWidth: cardWidth,
+                style: ui.styleOf(ui.mySeat),
                 caption: switch (ui.currentResult) {
                   final result?
                       when t.phase == WirePhase.complete &&
@@ -190,6 +191,7 @@ class PokerTable extends StatelessWidget {
                       amount: _betOf(s),
                       chipSet: chipSet,
                       chipWidth: 13,
+                      style: ui.styleOf(s.seat),
                     ),
                   ),
                 ),
@@ -216,6 +218,7 @@ class PokerTable extends StatelessWidget {
                       reducedMotion: reducedMotion,
                       looking: ui.looking.contains(s.seat),
                       gesture: gestures[s.seat],
+                      style: ui.styleOf(s.seat),
                     ),
                   ),
                 ),
@@ -234,6 +237,9 @@ class PokerTable extends StatelessWidget {
                     )!,
                     progress: progress,
                     chipSet: chipSet,
+                    style: ui.styleOf(
+                      _ownerOf(flight.from) ?? _ownerOf(flight.to),
+                    ),
                   ),
           ],
         );
@@ -249,6 +255,12 @@ Curve _curveOf(Flight flight) => switch (flight) {
   CardFlight() => Curves.easeOut,
 };
 
+/// Siège du joueur à qui appartient [spot], `null` pour le pot.
+int? _ownerOf(Spot spot) => switch (spot) {
+  SeatSpot(:final seat) || BetSpot(:final seat) => seat,
+  PotSpot() => null,
+};
+
 /// Objet en vol, centré sur [position].
 class _FlightView extends StatelessWidget {
   const _FlightView({
@@ -256,12 +268,14 @@ class _FlightView extends StatelessWidget {
     required this.position,
     required this.progress,
     required this.chipSet,
+    required this.style,
   });
 
   final Flight flight;
   final Offset position;
   final double progress;
   final ChipSet chipSet;
+  final PlayerStyle? style;
 
   @override
   Widget build(BuildContext context) {
@@ -271,17 +285,19 @@ class _FlightView extends StatelessWidget {
         chipSet: chipSet,
         chipWidth: 13,
         maxStacks: 1,
+        style: style,
         showLabel: false,
       ),
       ChipFlight(:final amount) => ChipStackView(
         amount: displayableAmount(amount, chipSet),
         chipSet: chipSet,
+        style: style,
         chipWidth: 13,
         showLabel: false,
       ),
       CardFlight() => Transform.rotate(
         angle: (1 - progress) * 0.8,
-        child: const PlayingCardView(width: 22),
+        child: PlayingCardView(width: 22, style: style),
       ),
     };
     return Positioned(

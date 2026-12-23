@@ -12,6 +12,7 @@ import 'constants.dart' as constants;
 import 'constants.dart' show maxProtocolVersion, minProtocolVersion;
 import 'engine_wire.dart';
 import 'error_code.dart';
+import 'player_style.dart';
 
 /// `HELLO` (hôte → client, en clair) : versions acceptées et clé de la table.
 final class HelloPayload {
@@ -145,6 +146,7 @@ final class JoinAckPayload {
     this.signals = true,
     this.gestures = true,
     this.rebuys = true,
+    this.styles = true,
   });
 
   /// Lit le contenu.
@@ -157,6 +159,7 @@ final class JoinAckPayload {
     signals: json.optBool('signals'),
     gestures: json.optBool('gestures'),
     rebuys: json.optBool('rebuys'),
+    styles: json.optBool('styles'),
   );
 
   /// Identifiant du joueur à cette table.
@@ -183,6 +186,9 @@ final class JoinAckPayload {
   /// Cet hôte comprend `ASK_REBUY`.
   final bool rebuys;
 
+  /// Cet hôte comprend `SET_STYLE`.
+  final bool styles;
+
   /// Représentation JSON.
   JsonMap toJson() => {
     'playerId': playerId,
@@ -193,6 +199,7 @@ final class JoinAckPayload {
     'signals': signals,
     'gestures': gestures,
     'rebuys': rebuys,
+    'styles': styles,
   };
 }
 
@@ -227,6 +234,7 @@ final class LobbyPlayer {
     required this.pseudo,
     required this.connected,
     required this.isHost,
+    this.style,
   });
 
   /// Lit la ligne.
@@ -237,6 +245,7 @@ final class LobbyPlayer {
       pseudo: json.reqString('pseudo', maxLength: 64),
       connected: json.reqBool('connected'),
       isHost: json.reqBool('host'),
+      style: styleFromWire(json),
     );
   }
 
@@ -252,12 +261,16 @@ final class LobbyPlayer {
   /// Vrai s'il s'agit du joueur qui tient l'hôte.
   final bool isHost;
 
+  /// Apparence choisie, `null` s'il garde celle de son siège.
+  final PlayerStyle? style;
+
   /// Représentation JSON.
   JsonMap toJson() => {
     'id': id,
     'pseudo': pseudo,
     'connected': connected,
     'host': isHost,
+    'style': ?style?.toJson(),
   };
 }
 

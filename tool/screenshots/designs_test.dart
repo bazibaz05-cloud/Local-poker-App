@@ -6,19 +6,28 @@
 // par SCREENSHOT_DIR). DESIGN=console limite les captures à un design. Comme
 // `screenshots_test.dart`, ce n'est pas un test.
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
+import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart' show PlayerAction;
+import 'package:poker_local/app/settings/app_settings.dart';
+import 'package:poker_local/app/settings/local_store.dart';
+import 'package:poker_local/app/settings/settings_controller.dart';
 import 'package:poker_local/app/settings/table_design.dart';
+import 'package:poker_local/app/textes.dart';
 import 'package:poker_local/features/design/design_screen.dart';
+import 'package:poker_local/features/style/style_screen.dart';
+import 'package:poker_local/features/style/style_view.dart';
 import 'package:poker_local/features/table/designs/beginner_design.dart';
 import 'package:poker_local/features/table/designs/design_host.dart';
 import 'package:poker_local/features/table/designs/design_model.dart';
 import 'package:poker_local/features/table/designs/help/odds.dart';
+import 'package:poker_local/features/table/designs/realistic/people.dart';
 import 'package:poker_local/features/table/designs/realistic/pixel_props.dart';
 import 'package:poker_local/features/table/designs/realistic/room_acts.dart';
 import 'package:poker_local/features/table/designs/realistic/room_scene.dart';
@@ -188,7 +197,6 @@ void main() {
   testWidgets('scenes', (tester) async {
     if (_only != null) return;
     final props = Props(
-      back: backColors.first,
       fourColors: false,
       denominations: const [500, 100, 25, 10, 5],
     );
@@ -201,7 +209,7 @@ void main() {
         ..dealer = 2;
       for (var i = 0; i < n; i++) {
         s.poses[i]
-          ..look = i == 0 ? 0 : i - 1
+          ..style = PlayerStyle.ofSeat(i)
           ..name = 'Joueur$i'
           ..stack = 900 + i * 350
           ..hole = 2;
@@ -232,7 +240,6 @@ void main() {
       final plan = portrait ? RoomPlan(217, 372, 4) : RoomPlan(420, 216, 4);
       final scene = RoomScene(plan, (
         felt: 0,
-        back: 0,
         mood: portrait ? Mood.winter : Mood.day,
         calm: false,
       ), props);
@@ -306,4 +313,90 @@ void main() {
     await _shot(tester, 'choix_2');
     await tester.pumpWidget(const SizedBox());
   });
+
+  // Apparences personnalisées : l'écran, puis la même table dans chaque design.
+  testWidgets('personnages', (tester) async {
+    if (_only != null && _only != 'personnages') return;
+    usePhoneSize(tester);
+    final mine = PlayerStyle.random(Random(12));
+    final store = MemoryStore({
+      SettingsController.storageKey: jsonEncode(
+        const AppSettings().copyWith(style: () => mine).toJson(),
+      ),
+    });
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _key,
+        child: testApp(const StyleScreen(), store: store),
+      ),
+    );
+    for (final (i, tab) in const [
+      Textes.styleTabPerson,
+      Textes.styleTabCards,
+      Textes.styleTabChips,
+    ].indexed) {
+      await tester.tap(find.text(tab));
+      await tester.pump(const Duration(milliseconds: 400));
+      await _shot(tester, 'personnage_$i');
+    }
+    final h = playingTable(6, seed: 4);
+    playOut(
+      h,
+      stop: () => h.toAct == 'Alice' && h.host.game!.hand!.board.length == 3,
+    );
+    final random = Random(8);
+    final styles = {
+      for (final id in h.ids.values) id: PlayerStyle.random(random),
+    };
+    for (final d in TableDesign.values) {
+      await _show(tester, d, uiOf(h, 'Alice', styles: styles));
+      await _shot(tester, 'personnage_table_${d.name}');
+    }
+    // Tous les choix, un par ligne : visage, buste, dos et jetons.
+    const cell = 60.0;
+    usePhoneSize(tester, size: const Size(cell * 11, cell * 1.4 * 12));
+    await tester.pumpWidget(
+      RepaintBoundary(
+        key: _key,
+        child: ColoredBox(
+          color: const Color(0xFF1F5A3C),
+          child: Column(
+            textDirection: TextDirection.ltr,
+            children: [
+              for (final part in StylePart.values)
+                Row(
+                  textDirection: TextDirection.ltr,
+                  children: [
+                    for (var i = 0; i < part.count; i++)
+                      SizedBox(
+                        width: cell,
+                        height: cell * 1.4,
+                        child: Center(child: _choice(part, i)),
+                      ),
+                  ],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    await _shot(tester, 'personnage_choix');
+    await tester.pumpWidget(const SizedBox());
+  });
+}
+
+Widget _choice(StylePart part, int i) {
+  final style = const PlayerStyle().withChoice(part, i);
+  return switch (part) {
+    StylePart.back || StylePart.backColor => SizedBox(
+      width: 50,
+      height: 70,
+      child: StyledBack(style),
+    ),
+    StylePart.chip || StylePart.chipColor => PixelSpriteView(
+      PixelSprite.chip(style, color: 0x2F86A8, mark: 0xFDF3DC, big: true),
+      width: 48,
+    ),
+    _ => PixelSpriteView(PixelSprite(drawBust(style)), width: 58),
+  };
 }

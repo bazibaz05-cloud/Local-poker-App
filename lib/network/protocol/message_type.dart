@@ -72,6 +72,9 @@ enum MessageType {
   /// Le joueur éliminé demande une nouvelle chance à l'hôte.
   askRebuy('ASK_REBUY', MessageDirection.toHost),
 
+  /// Le joueur choisit son personnage, ses cartes et ses jetons.
+  setStyle('SET_STYLE', MessageDirection.toHost),
+
   /// Battement de cœur du client.
   ping('PING', MessageDirection.toHost),
 
