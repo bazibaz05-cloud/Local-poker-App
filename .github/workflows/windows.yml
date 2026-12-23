@@ -122,3 +122,21 @@ jobs:
           name: capture-ecran
           path: ecran.png
           if-no-files-found: ignore
+
+  # À part : le runner n'a pas de carte son. Le pilote virtuel installé ici ne
+  # touche pas la machine qui fabrique l'installateur.
+  sons:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925 # v1.0.6
+      - name: Flutter
+        run: |
+          git clone --quiet --depth 1 --branch $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
+          "C:\flutter\bin" >> $env:GITHUB_PATH
+      - run: flutter pub get
+      - run: flutter test integration_test/sounds_test.dart -d windows
