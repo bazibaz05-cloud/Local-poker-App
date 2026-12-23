@@ -1,0 +1,11 @@
+#!/bin/sh
+# Lance l'appli avec les lecteurs de sons livrés dans l'AppImage.
+here="$(dirname "$(readlink -f "$0")")"
+cache="${XDG_CACHE_HOME:-$HOME/.cache}/poker-local"
+mkdir -p "$cache"
+export LD_LIBRARY_PATH="$here/lib${LD_LIBRARY_PATH:+:$LD_LIBRARY_PATH}"
+export GST_PLUGIN_SYSTEM_PATH_1_0="$here/lib/gstreamer-1.0"
+export GST_PLUGIN_PATH_1_0=
+export GST_PLUGIN_SCANNER_1_0="$here/lib/gst-plugin-scanner"
+export GST_REGISTRY_1_0="$cache/gstreamer.bin"
+exec "$here/poker_local" "$@"

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -263,6 +264,10 @@ class _HostNetworkScreenState extends ConsumerState<HostNetworkScreen> {
                     ],
                   ),
                 ),
+            ],
+            if (defaultTargetPlatform == TargetPlatform.windows) ...[
+              const SizedBox(height: 16),
+              Text(Textes.windowsHostHint, style: theme.textTheme.bodyMedium),
             ],
             if (_error case final error?) ...[
               const SizedBox(height: 16),

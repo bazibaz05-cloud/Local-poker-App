@@ -1,0 +1,59 @@
+# Essaie la version Linux et fabrique l'AppImage (onglet Actions > exécution >
+# Artifacts).
+name: Linux
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/linux.yml'
+      - 'assets/**'
+      - 'integration_test/**'
+      - 'lib/**'
+      - 'linux/**'
+      - 'packages/**'
+      - 'pubspec.*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: linux-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    # Plus ancienne distribution prise en charge : l'appli marche aussi sur les
+    # suivantes.
+    container: ubuntu:22.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Fabrication de l'AppImage
+        run: linux/packaging/build.sh
+
+      - name: Essais dans l'appli Linux
+        env:
+          XDG_RUNTIME_DIR: /tmp/runtime
+        run: |
+          export PATH=/opt/flutter/bin:$PATH
+          mkdir -p -m 700 $XDG_RUNTIME_DIR
+          # PulseAudio refuse le HOME du runner, qui n'appartient pas à root.
+          HOME=/root pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink
+          for test in desktop sounds demo; do
+            xvfb-run -a flutter test integration_test/${test}_test.dart -d linux
+          done
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: poker-local-linux
+          path: build/dist/Poker_Local-x86_64.AppImage
+          if-no-files-found: error

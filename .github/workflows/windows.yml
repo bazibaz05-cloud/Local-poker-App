@@ -1,0 +1,143 @@
+# Compile et essaie la version Windows, puis fournit l'installateur et le zip
+# (onglet Actions > exécution > Artifacts).
+name: Windows
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/windows.yml'
+      - 'assets/**'
+      - 'integration_test/**'
+      - 'lib/**'
+      - 'packages/**'
+      - 'pubspec.*'
+      - 'test/**'
+      - 'windows/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: windows-${{ github.ref }}
+  # Une compilation commencée va au bout : elle fournit un installateur.
+  cancel-in-progress: false
+
+env:
+  FLUTTER_VERSION: 3.50.3
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 45
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Flutter
+        run: |
+          git clone --quiet --depth 1 --branch $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
+          "C:\flutter\bin" >> $env:GITHUB_PATH
+          C:\flutter\bin\flutter.bat --version
+
+      - run: flutter pub get
+
+      - name: Analyse
+        run: |
+          Push-Location packages/poker_engine; dart pub get; Pop-Location
+          flutter analyze
+
+      - name: Tests
+        run: flutter test
+
+      - name: Essais dans l'appli Windows
+        run: |
+          flutter test integration_test/desktop_test.dart -d windows
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          flutter test integration_test/demo_test.dart -d windows
+
+      - name: Compilation
+        run: flutter build windows --release
+
+      - name: L'appli compilée démarre
+        run: |
+          $dir = 'build/windows/x64/runner/Release'
+          Get-ChildItem $dir | Format-Table Name, Length
+          foreach ($dll in 'msvcp140.dll', 'vcruntime140.dll', 'vcruntime140_1.dll') {
+            if (-not (Test-Path "$dir/$dll")) { throw "$dll manque" }
+          }
+          $app = Start-Process "$dir/poker_local.exe" -PassThru
+          Start-Sleep 12
+          Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+          $b = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+          $img = New-Object System.Drawing.Bitmap $b.Width, $b.Height
+          [System.Drawing.Graphics]::FromImage($img).CopyFromScreen($b.Location, [System.Drawing.Point]::Empty, $b.Size)
+          $img.Save("$pwd/ecran.png")
+          $app.Refresh()
+          if ($app.HasExited) { throw "L'appli s'est arrêtée (code $($app.ExitCode))" }
+          if ($app.MainWindowTitle -ne 'Poker Local') { throw "Fenêtre absente : '$($app.MainWindowTitle)'" }
+          Stop-Process $app
+
+      - name: Installateur et zip
+        run: |
+          $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) { choco install innosetup --no-progress -y }
+          $version = (Select-String pubspec.yaml -Pattern '^version: ([\d.]+)').Matches[0].Groups[1].Value
+          & $iscc "/DAppVersion=$version" windows\installer\poker_local.iss
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          Copy-Item build/windows/x64/runner/Release 'build/dist/Poker Local' -Recurse
+          Compress-Archive 'build/dist/Poker Local' build/dist/poker-local-windows.zip
+
+      - name: L'installateur fonctionne
+        run: |
+          Start-Process build/dist/poker-local-installation.exe '/VERYSILENT /SUPPRESSMSGBOXES' -Wait
+          $exe = "$env:ProgramFiles\Poker Local\poker_local.exe"
+          if (-not (Test-Path $exe)) { throw 'Appli non installée' }
+          Get-NetFirewallRule -DisplayName 'Poker Local' | Format-List DisplayName, Enabled, Direction, Action
+          $app = Start-Process $exe -PassThru
+          Start-Sleep 5
+          if ($app.HasExited) { throw "L'appli installée s'est arrêtée" }
+          Stop-Process $app
+          Start-Sleep 2
+          Start-Process "$env:ProgramFiles\Poker Local\unins000.exe" '/VERYSILENT' -Wait
+          if (Get-NetFirewallRule -DisplayName 'Poker Local' -ErrorAction SilentlyContinue) { throw 'Règle du pare-feu restée' }
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: poker-local-installation
+          path: build/dist/poker-local-installation.exe
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: poker-local-windows-sans-installation
+          path: build/dist/poker-local-windows.zip
+
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: capture-ecran
+          path: ecran.png
+          if-no-files-found: ignore
+
+  # À part : le runner n'a pas de carte son. Le pilote virtuel installé ici ne
+  # touche pas la machine qui fabrique l'installateur.
+  sons:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: pwsh
+    steps:
+      - uses: actions/checkout@v7
+      - uses: LABSN/sound-ci-helpers@19599c3a177e6420c061a473b5aa63d1bc73c925 # v1.0.6
+      - name: Flutter
+        run: |
+          git clone --quiet --depth 1 --branch $env:FLUTTER_VERSION https://github.com/flutter/flutter.git C:\flutter
+          "C:\flutter\bin" >> $env:GITHUB_PATH
+      - run: flutter pub get
+      - run: flutter test integration_test/sounds_test.dart -d windows

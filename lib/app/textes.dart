@@ -15,7 +15,7 @@ abstract final class Textes {
   static const resumeGame = 'Reprendre la partie en cours';
   static const settings = 'Réglages';
   static const demoGame = 'Partie de démonstration';
-  static const demoHint = 'Vous contre 5 bots, sur ce téléphone';
+  static const demoHint = 'Vous contre 5 bots, sur cet appareil';
   static const homeTagline = "Texas Hold'em No-Limit entre amis, sans Internet";
 
   // Création
@@ -50,7 +50,7 @@ abstract final class Textes {
       'Ce téléphone crée son propre Wi-Fi ; le QR code permet de le rejoindre.';
   static const sameWifiOption = 'Tout le monde est sur le même Wi-Fi';
   static const sameWifiHint =
-      'Les joueurs utilisent le Wi-Fi auquel ce téléphone est connecté.';
+      'Les joueurs utilisent le Wi-Fi auquel cet appareil est connecté.';
   static const iosHotspotOption = 'Partage de connexion de l’iPhone';
   static const iosHotspotGuide =
       '1. Ouvrez Réglages > Partage de connexion.\n'
@@ -59,10 +59,14 @@ abstract final class Textes {
       'partage pour les mettre dans le QR code (facultatif).';
   static const wifiName = 'Nom du Wi-Fi (facultatif)';
   static const wifiPassword = 'Mot de passe (facultatif)';
-  static const chooseAddress = 'Adresse de ce téléphone';
+  static const chooseAddress = 'Adresse de cet appareil';
   static const noAddress =
       'Aucune adresse Wi-Fi trouvée. Vérifiez que le Wi-Fi est activé et '
       'connecté.';
+  static const windowsHostHint =
+      'Si Windows demande d’autoriser Poker Local sur le réseau, acceptez : '
+      'sans cela, les téléphones ne peuvent pas rejoindre la table. Le PC et '
+      'les téléphones doivent être sur le même réseau.';
   static const refresh = 'Actualiser';
   static const openTable = 'Ouvrir la table';
   static const startingHotspot = 'Création du point d’accès…';
@@ -209,9 +213,9 @@ abstract final class Textes {
   static const muteWithRinger = 'Suivre le mode silencieux';
   static const muteWithRingerHint =
       'Coupe les sons du jeu quand le téléphone est en silencieux ou en vibreur.';
-  static const allSoundsHere = 'Tous les sons sur ce téléphone';
+  static const allSoundsHere = 'Tous les sons sur cet appareil';
   static const allSoundsHereHint =
-      'Sinon, chaque téléphone ne joue que ses propres sons, et l’hôte les '
+      'Sinon, chaque appareil ne joue que ses propres sons, et l’hôte les '
       'sons de la table (évite l’écho).';
   static const about = 'À propos';
   static const aboutText =
@@ -234,7 +238,7 @@ abstract final class Textes {
 
   /// Explication du choix du design.
   static const designHint =
-      'Votre choix ne change que votre téléphone : chacun peut avoir le sien '
+      'Votre choix ne change que votre écran : chacun peut avoir le sien '
       'à la même table.';
 
   /// Bouton qui choisit un design.

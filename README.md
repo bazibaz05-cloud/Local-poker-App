@@ -110,15 +110,60 @@ signature. Supprimez la clé `com.apple.developer.networking.HotspotConfiguratio
 de la cible Runner). L'appli fonctionne quand même : l'iPhone joueur rejoint alors le Wi-Fi de
 la table à la main, dans les Réglages, puis appuie sur « J'ai rejoint le Wi-Fi ».
 
-### Linux (développement uniquement)
+### Windows
 
-Le dossier `linux/` sert à lancer la partie de démonstration, les captures d'écran et le test
-d'intégration sans téléphone. Ce n'est pas une cible de jeu : les canaux natifs (point d'accès,
-Wi-Fi) n'y existent pas.
+L'appli tourne sur un PC (Windows 10 ou 11, 64 bits) et joue avec les téléphones du même réseau
+local : le PC peut héberger la table ou en rejoindre une.
+
+Une appli Windows ne se compile que sur Windows. Le workflow
+[`windows.yml`](.github/workflows/windows.yml) s'en charge sur GitHub : il lance les tests, compile,
+vérifie que l'appli démarre et fournit deux fichiers (onglet Actions > dernière exécution
+« Windows » > Artifacts) :
+
+- `poker-local-installation` : l'installateur. Il demande les droits d'administrateur pour
+  autoriser l'appli dans le pare-feu, pour le réseau local seulement ;
+- `poker-local-windows-sans-installation` : un dossier à décompresser. Au premier hébergement
+  d'une table, Windows demande d'autoriser l'accès au réseau : il faut accepter.
+
+L'appli n'est pas signée : au premier lancement, SmartScreen peut afficher « Windows a protégé
+votre ordinateur ». Choisir « Informations complémentaires », puis « Exécuter quand même ».
+
+Sur un PC avec Visual Studio (charge « Développement Desktop en C++ ») :
 
 ```sh
-flutter run -d linux
+flutter build windows --release   # build/windows/x64/runner/Release/
+flutter test integration_test/desktop_test.dart -d windows
 ```
+
+Différences avec le téléphone : pas de lecture de QR code (on saisit l'adresse et le code de
+vérification affichés chez l'hôte) et pas de point d'accès créé par l'appli. Pour jouer sans box,
+activer le « Point d'accès sans fil mobile » de Windows, y connecter les téléphones, puis choisir
+l'adresse 192.168.137.1.
+
+### Linux
+
+Mêmes possibilités que sous Windows : le PC peut héberger la table ou en rejoindre une. L'appli
+est livrée en un seul fichier, `Poker_Local-x86_64.AppImage`, sans installation. Il faut un PC
+64 bits avec un bureau et GTK 3, sur Ubuntu 22.04, Debian 12, Fedora 36 ou plus récent (glibc
+2.35). Les lecteurs de sons (GStreamer) sont dans le fichier. Si l'appli s'arrête avec
+« libGLESv2.so.2 », installer `libgles2` (Debian, Ubuntu) ou `libglvnd-gles` (Fedora).
+
+```sh
+chmod +x Poker_Local-x86_64.AppImage   # ou Propriétés > Autoriser l'exécution
+./Poker_Local-x86_64.AppImage
+```
+
+Si un pare-feu est actif, ouvrir les ports TCP 8765 à 8770 pour héberger une table
+(`sudo ufw allow 8765:8770/tcp` sur Ubuntu).
+
+Pour refaire le fichier, avec Docker et sur n'importe quelle distribution :
+
+```sh
+docker run --rm -v "$PWD:/src" -w /src ubuntu:22.04 linux/packaging/build.sh
+```
+
+Le workflow [`linux.yml`](.github/workflows/linux.yml) fait de même sur GitHub, après les tests.
+Pour le développement : `flutter run -d linux`.
 
 ## Utilisation
 
@@ -133,7 +178,7 @@ flutter run -d linux
 |---|---|---|
 | « Créer un point d'accès » | Android | Android crée un Wi-Fi local (nom, mot de passe et bande choisis par le système, différents à chaque table). Il demande « Appareils à proximité » (Android 13+) ou la localisation activée (Android 10 à 12). Le QR code contient le Wi-Fi. |
 | « Partage de connexion de l'iPhone » | iOS | Activez Réglages > Partage de connexion > « Autoriser d'autres utilisateurs ». Saisissez le nom et le mot de passe si vous voulez qu'ils soient dans le QR code (ils sont mémorisés). Gardez l'appli au premier plan. |
-| « Tout le monde est sur le même Wi-Fi » | Android et iOS | Choisissez l'adresse de ce téléphone dans la liste. Le QR code ne contient pas de Wi-Fi : chacun doit déjà être connecté au même réseau. |
+| « Tout le monde est sur le même Wi-Fi » | Android, iOS et Windows | Choisissez l'adresse de cet appareil dans la liste. Le QR code ne contient pas de Wi-Fi : chacun doit déjà être connecté au même réseau. |
 
 3. Le salon affiche le QR code, l'adresse, le port (8765, ou 8766 à 8770 s'il est occupé) et le
    code de vérification. Les joueurs arrivent dans la liste ; « Exclure » retire un joueur.
@@ -194,7 +239,7 @@ demandent la même version de l'appli sur tous les téléphones.
 ### Réglages
 
 Sons et volume (avec un bouton d'essai), vibrations, « Animations réduites », « Tous les sons sur
-ce téléphone ». Sur Android, l'appli s'entend aussi en mode silencieux ou vibreur, sauf si « Suivre
+cet appareil ». Sur Android, l'appli s'entend aussi en mode silencieux ou vibreur, sauf si « Suivre
 le mode silencieux » est activé. Par défaut, chaque téléphone ne joue que ses propres sons (ses mises, son minuteur) et l'hôte joue
 les sons de la table (distribution, tableau, gains), pour éviter l'écho de 8 téléphones posés
 côte à côte.
