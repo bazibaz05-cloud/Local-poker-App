@@ -92,14 +92,16 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                 ],
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.style),
-                  label: const Text(Textes.designTitle),
-                  onPressed: () => Navigator.pushNamed(context, Routes.design),
-                ),
-                const SizedBox(height: 14),
                 Row(
+                  spacing: 12,
                   children: [
+                    Expanded(
+                      child: _SmallButton(
+                        icon: Icons.style,
+                        label: Textes.designTitle,
+                        route: Routes.design,
+                      ),
+                    ),
                     Expanded(
                       child: _SmallButton(
                         icon: Icons.face,
@@ -107,12 +109,24 @@ class HomeScreen extends ConsumerWidget {
                         route: Routes.style,
                       ),
                     ),
-                    const SizedBox(width: 12),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  spacing: 12,
+                  children: [
                     Expanded(
                       child: _SmallButton(
                         icon: Icons.settings,
                         label: Textes.settings,
                         route: Routes.settings,
+                      ),
+                    ),
+                    Expanded(
+                      child: _SmallButton(
+                        icon: Icons.history,
+                        label: Textes.history,
+                        route: Routes.history,
                       ),
                     ),
                   ],

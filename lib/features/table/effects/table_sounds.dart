@@ -14,7 +14,7 @@ double? cueVolume(
   required bool isHost,
   bool demo = false,
 }) {
-  final volume = effectiveVolume(settings, ringer);
+  final volume = effectiveVolume(settings, ringer, cue.sfx.kind);
   if (volume == null) return null;
   final here = shouldPlay(
     cue,

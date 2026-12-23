@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../features/connection/session_screen.dart';
 import '../features/design/design_screen.dart';
+import '../features/history/history_screen.dart';
 import '../features/home/home_screen.dart';
 import '../features/lobby/create_table_screen.dart';
 import '../features/lobby/host_network_screen.dart';
@@ -43,6 +44,9 @@ abstract final class Routes {
   /// Choix du design de la table.
   static const design = '/design';
 
+  /// Historique des mains.
+  static const history = '/history';
+
   /// Personnage, cartes et jetons du joueur.
   static const style = '/style';
 
@@ -75,6 +79,7 @@ abstract final class Routes {
       ),
       session => const SessionScreen(),
       Routes.settings => const DesktopColumn(child: SettingsScreen()),
+      history => const DesktopColumn(child: HistoryScreen()),
       design => const DesktopColumn(child: DesignScreen()),
       style => const DesktopColumn(child: StyleScreen()),
       _ => const HomeScreen(),

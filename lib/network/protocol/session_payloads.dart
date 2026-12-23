@@ -145,6 +145,7 @@ final class JoinAckPayload {
     required this.hostTime,
     this.signals = true,
     this.gestures = true,
+    this.rebuys = true,
     this.styles = true,
   });
 
@@ -157,6 +158,7 @@ final class JoinAckPayload {
     hostTime: json.reqInt('hostTime'),
     signals: json.optBool('signals'),
     gestures: json.optBool('gestures'),
+    rebuys: json.optBool('rebuys'),
     styles: json.optBool('styles'),
   );
 
@@ -181,6 +183,9 @@ final class JoinAckPayload {
   /// Cet hôte comprend `GESTURE`.
   final bool gestures;
 
+  /// Cet hôte comprend `ASK_REBUY`.
+  final bool rebuys;
+
   /// Cet hôte comprend `SET_STYLE`.
   final bool styles;
 
@@ -193,6 +198,7 @@ final class JoinAckPayload {
     'hostTime': hostTime,
     'signals': signals,
     'gestures': gestures,
+    'rebuys': rebuys,
     'styles': styles,
   };
 }

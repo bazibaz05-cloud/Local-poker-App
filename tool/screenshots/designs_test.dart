@@ -14,6 +14,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
+import 'package:poker_engine/poker_engine.dart' show PlayerAction;
 import 'package:poker_local/app/settings/app_settings.dart';
 import 'package:poker_local/app/settings/local_store.dart';
 import 'package:poker_local/app/settings/settings_controller.dart';
@@ -135,6 +136,18 @@ void main() {
       await tester.pump();
       await _settle(tester);
       await _shot(tester, '${d.name}_5_paysage_cartes');
+      _actions(tester).look(looking: false);
+      // Couché : ses cartes restent en main, et il peut les revoir.
+      h.act('Alice', const PlayerAction.fold());
+      final folded = uiOf(h, 'Alice');
+      await _show(tester, d, folded);
+      await _settle(tester);
+      await _shot(tester, '${d.name}_5_couche');
+      _actions(tester).look(looking: true);
+      await tester.pump();
+      await _settle(tester);
+      await _shot(tester, '${d.name}_5_couche_cartes');
+      _actions(tester).look(looking: false);
       playOut(h);
       final loser = testNames
           .take(5)

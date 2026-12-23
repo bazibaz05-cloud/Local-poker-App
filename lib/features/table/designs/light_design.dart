@@ -623,7 +623,9 @@ class _Combo extends StatelessWidget {
           height: 1.75 * em,
           child: combo == null
               ? FitText(
-                  cards == null
+                  model.me?.status == SeatStatus.eliminated
+                      ? Textes.youAreOut
+                      : cards == null
                       ? 'Vous jouerez à la prochaine main'
                       : 'Maintenez vos cartes pour voir votre combo',
                   alignment: Alignment.centerLeft,
@@ -806,7 +808,7 @@ class _Me extends StatelessWidget {
           LookArea(
             model: model,
             child: Opacity(
-              opacity: model.out && !model.myCardsShown ? 0.45 : 1,
+              opacity: model.out && !model.raised ? 0.45 : 1,
               child: Row(
                 children: [
                   for (final c in cards)

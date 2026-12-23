@@ -402,6 +402,9 @@ final class Pose {
   /// Se couche (1 : couché).
   double fold = 0;
 
+  /// Couché, mais garde ses cartes en main (moi seulement).
+  bool kept = false;
+
   /// Tend le bras.
   double arm = 0;
 

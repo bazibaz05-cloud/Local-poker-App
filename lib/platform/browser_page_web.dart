@@ -68,3 +68,13 @@ Future<void> _load(web.HTMLVideoElement video) async {
     // Sans elle, l'écran s'éteint selon les réglages du téléphone.
   }
 }
+
+/// Fait vibrer le téléphone selon [pattern] (vibration, pause, vibration…, en
+/// millisecondes). Safari ne le permet pas.
+void vibratePage(List<int> pattern) {
+  try {
+    web.window.navigator.vibrate([for (final ms in pattern) ms.toJS].toJS);
+  } on Object {
+    // Le navigateur ne sait pas vibrer.
+  }
+}

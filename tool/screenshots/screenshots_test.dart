@@ -6,6 +6,7 @@
 // Les images vont dans `build/screenshots/` (ou dans le dossier donné par la
 // variable d'environnement SCREENSHOT_DIR). Ce n'est pas un test : rien n'est
 // vérifié, il sert à relire l'interface sans téléphone.
+import 'dart:convert';
 import 'dart:io';
 import 'dart:ui' as ui;
 
@@ -16,9 +17,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
 import 'package:poker_local/app/app.dart';
+import 'package:poker_local/app/history/hand_history.dart';
+import 'package:poker_local/app/router.dart';
 import 'package:poker_local/app/session/host_session.dart';
 import 'package:poker_local/app/settings/local_store.dart';
 import 'package:poker_local/app/settings/settings_controller.dart';
+import 'package:poker_local/app/settings/table_design.dart';
 import 'package:poker_local/app/textes.dart';
 import 'package:poker_local/features/connection/connecting_view.dart';
 import 'package:poker_local/features/lobby/create_table_screen.dart';
@@ -27,7 +31,11 @@ import 'package:poker_local/features/table/table_screen.dart';
 import 'package:poker_local/features/table/table_ui.dart';
 import 'package:poker_local/network/network.dart';
 
+import '../../test/app/designs/fonts.dart';
+import '../../test/app/history_test.dart' show historyOf;
+import '../../test/app/table_options_test.dart' show withRebuys;
 import '../../test/app/ui_fixtures.dart';
+import '../../test/network/expel_rebuy_test.dart' show bustSomeone;
 import '../../test/network/host_harness.dart';
 
 final _key = GlobalKey();
@@ -104,7 +112,10 @@ void _playToShowdown(HostHarness h) {
 }
 
 void main() {
-  setUpAll(_loadFonts);
+  setUpAll(() async {
+    await loadAppFonts();
+    await _loadFonts();
+  });
 
   testWidgets('accueil', (tester) async {
     usePhoneSize(tester);
@@ -402,6 +413,81 @@ void main() {
     );
   });
 
+  testWidgets('historique des mains', (tester) async {
+    usePhoneSize(tester);
+    final h = playingTable(4);
+    playGame(h, hands: 7);
+    final hands = historyOf(h, 'Alice').reversed.map((r) => r.toJson());
+    final store = MemoryStore();
+    await store.write(
+      HandHistoryController.storeKey,
+      jsonEncode({
+        'hands': [...hands],
+      }),
+    );
+    await tester.pumpWidget(
+      _frame(const PokerLocalApp(initialRoute: Routes.history), store: store),
+    );
+    await _shot(tester, '16_historique');
+    await tester.tap(find.textContaining('n° ', findRichText: true).at(1));
+    await tester.pumpAndSettle();
+    await _shot(tester, '17_historique_detail');
+  });
+
+  testWidgets('nouvelle chance : demande et réponse de l’hôte', (tester) async {
+    usePhoneSize(tester);
+    for (final design in TableDesign.values) {
+      final h = playingTable(5);
+      final out = bustSomeone(h);
+      h.untilBetting();
+      Widget body(TableUi ui, List<RebuyAsk> asks) => _frame(
+        PokerLocalApp(
+          home: TableBody(
+            ui: withRebuys(ui, asks: asks),
+            commands: TableCommands.none,
+            haptics: false,
+            design: design,
+          ),
+        ),
+      );
+      await tester.pumpWidget(body(uiOf(h, out), const []));
+      await _shot(tester, '18_elimine_${design.name}');
+      final host = h.ids.keys.firstWhere((p) => p != out);
+      await tester.pumpWidget(
+        body(uiOf(h, host, isHost: true), [(id: h.ids[out]!, pseudo: out)]),
+      );
+      await _shot(tester, '19_hote_${design.name}');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    }
+  });
+
+  testWidgets('couché : mes cartes restent en main', (tester) async {
+    usePhoneSize(tester);
+    for (final design in TableDesign.values) {
+      final h = playingTable(5);
+      final who = h.toAct;
+      h
+        ..act(who, const PlayerAction.fold())
+        ..untilBetting();
+      await tester.pumpWidget(
+        _frame(
+          PokerLocalApp(
+            home: TableBody(
+              ui: uiOf(h, who),
+              commands: TableCommands.none,
+              haptics: false,
+              design: design,
+            ),
+          ),
+        ),
+      );
+      await _shot(tester, '20_couche_${design.name}');
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 10));
+    }
+  });
+
   testWidgets('réglages', (tester) async {
     usePhoneSize(tester);
     final store = MemoryStore();
@@ -409,6 +495,8 @@ void main() {
       _frame(const PokerLocalApp(initialRoute: '/settings'), store: store),
     );
     await _shot(tester, '12_reglages');
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -500));
+    await _shot(tester, '12_reglages_suite');
     expect(SettingsController.storageKey, isNotEmpty);
   });
 }

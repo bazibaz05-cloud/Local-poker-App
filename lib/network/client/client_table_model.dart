@@ -144,6 +144,8 @@ final class ClientTableModel {
             previous != null && state.stateVersion == previous.stateVersion + 1;
         if (!animate) snaps++;
         table = state;
+        // La partie a repris : un joueur a eu une nouvelle chance.
+        if (!state.isOver) gameOver = null;
         final pending = request;
         if (pending != null &&
             (pending.handNumber != state.handNumber ||
@@ -199,6 +201,7 @@ final class ClientTableModel {
           MessageType.look ||
           MessageType.showHand ||
           MessageType.gesture ||
+          MessageType.askRebuy ||
           MessageType.setStyle ||
           MessageType.ping:
         return null;

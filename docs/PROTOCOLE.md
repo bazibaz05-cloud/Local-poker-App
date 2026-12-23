@@ -216,7 +216,7 @@ refusé.
 | `HELLO` | H → C, clair | `minV`, `maxV`, `tableId`, `hostPubKey` |
 | `JOIN` | C → H | `pseudo` (1 à 12 caractères), `appVersion`, `signals`, `gestures` |
 | `RECONNECT` | C → H | `playerToken`, `lastStateVersion`, `signals`, `gestures` |
-| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals`, `gestures`, `styles` |
+| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals`, `gestures`, `rebuys`, `styles` |
 | `LOBBY_STATE` | H → tous | `phase`, `players[]`, `maxPlayers`, `config`, `canStart`, `hostPlays` |
 | `START_GAME` | H → tous | `gameNumber`, `config`, `seats[]` |
 | `DEAL_PRIVATE` | H → 1 joueur | `handNumber`, `cards` (2 cartes) |
@@ -232,6 +232,7 @@ refusé.
 | `SHOW_HAND` **(ajout)** | C → H | `handNumber` : je montre mes cartes après la main (§5.11) |
 | `GESTURE` **(ajout)** | C → H | `gesture` : je fais un geste (§5.12) |
 | `GESTURED` **(ajout)** | H → tous | `seat`, `gesture` : geste d'un joueur (§5.12) |
+| `ASK_REBUY` **(ajout)** | C → H | vide : éliminé, je demande une nouvelle chance (§5.14) |
 | `SET_STYLE` **(ajout)** | C → H | `style` : mon personnage, mes cartes et mes jetons (§5.13) |
 | `LEAVE` | C → H | vide : départ volontaire |
 | `PING` | C → H | `t0` (heure locale du client) |
@@ -258,7 +259,8 @@ refusé.
 
 ```json
 { "playerId":"p1", "playerToken":"<base64url, 16 octets>", "reconnected":false,
-  "config":{ … }, "hostTime":123456, "signals":true, "gestures":true, "styles":true }
+  "config":{ … }, "hostTime":123456, "signals":true, "gestures":true,
+  "rebuys":true, "styles":true }
 ```
 
 - `playerId` : `p1`, `p2`, … dans l'ordre d'arrivée, jamais réutilisé dans une table.
@@ -268,6 +270,8 @@ refusé.
   dit que le client comprend `LOOKING`. Il vaut faux s'il est absent (versions 1.0 et 1.1) : ces
   messages ne sont alors pas envoyés, et les deux versions jouent ensemble.
 - `gestures` : même principe, pour `GESTURE` et `GESTURED`.
+- `rebuys` : cet hôte comprend `ASK_REBUY`. Faux s'il est absent : le client ne propose alors pas
+  de nouvelle chance.
 - `styles` : cet hôte comprend `SET_STYLE`.
 - `config` : configuration de la table. `beginnerDesigns` (vrai s'il est absent) dit si les designs
   Débutant et Débutant light sont permis ; chaque appli applique ce choix à son écran :
@@ -355,7 +359,8 @@ main couchée n'est jamais révélée.
 ```
 
 `stacks` est indexé par numéro de siège (en chaîne, contrainte de JSON). `nextHandAt` est
-absent si la partie est terminée.
+absent si la partie est terminée. `stacks` donne les tapis à la fin de la main, avant l'éventuel
+partage des jetons d'un joueur exclu (§10.4) ; le `TABLE_STATE` qui suit donne les tapis après.
 
 ### 5.9 `GAME_OVER`
 
@@ -409,6 +414,21 @@ reprend l'apparence de son siège.
 - Chaque valeur est le rang d'un choix. Un choix absent, inconnu ou hors limites vaut 0 : une version
   plus récente peut en ajouter à la fin sans gêner les anciennes.
 
+### 5.14 `ASK_REBUY` **(ajout)**
+
+Un joueur éliminé demande une nouvelle chance. L'hôte l'accepte d'un joueur présent, éliminé et non
+exclu, tant que la partie est en cours ou qu'elle vient de finir ; sinon il l'ignore.
+
+- La demande en attente est visible de tous dans `TABLE_STATE.rebuyAsks` (sièges).
+- Acceptée : événement `REBUY`. Le joueur reçoit le tapis de départ, `totalChips` augmente d'autant,
+  et il joue dès la main suivante. Les joueurs éliminés aussi bien ou mieux classés que lui
+  reculent d'une place. Il n'y a pas de limite au nombre de nouvelles chances.
+- Refusée : événement `REBUY_REFUSED`. Une nouvelle demande pendant la même main est refusée
+  d'office.
+- L'hôte-joueur éliminé se l'accorde lui-même.
+- Si la partie était finie, elle reprend : `TABLE_STATE` (`over` faux), `LOBBY_STATE` (`playing`).
+  Il faut qu'un autre joueur ayant des jetons soit encore là.
+
 ## 6. Instantané `TABLE_STATE` et événements
 
 ### 6.1 Contenu
@@ -436,6 +456,8 @@ reprend l'apparence de son siège.
 - `turn` : siège qui doit parler et son échéance, absent sinon. En pause, `remainingMs` est
   figé.
 - `nextHandAt` : début de la main suivante, entre deux mains.
+- `rebuyAsks` : sièges qui attendent la réponse de l'hôte pour une nouvelle chance (§5.14), absent
+  s'il n'y en a pas.
 - `seat.cards` : cartes d'un siège **rendues publiques** par le moteur (tapis avant la
   rivière, §7.3), absent sinon.
 
@@ -466,6 +488,9 @@ connaît pas.
 | `HAND_END` | `hand`, `showdown` | fin de main |
 | `ELIMINATED` | `seat`, `playerId`, `place` | joueur éliminé |
 | `GAME_OVER` | — | fin de partie |
+| `CHIPS_SHARED` **(ajout)** | `seat`, `shares[{seat, amount}]` | jetons d'un joueur exclu partagés entre les autres |
+| `REBUY` **(ajout)** | `seat`, `amount` | nouvelle chance accordée |
+| `REBUY_REFUSED` **(ajout)** | `seat` | nouvelle chance refusée |
 | `PAUSE`, `RESUME` | — | pause et reprise par l'hôte |
 | `TIMEOUT` | `seat` | temps écoulé (action automatique : parole si possible, sinon couché) |
 | `TIME_BANK` | `seat`, `bankMs` | début de la banque de temps |
@@ -632,9 +657,14 @@ L'hôte vérifie un `PLAYER_ACTION` dans cet ordre :
 - Exclusion par l'hôte : `ERROR EXCLU_PAR_HOTE` (fatal), fermeture `4003`.
 - Dans le salon ou en phase `over`, le joueur est retiré.
 - **(précision)** En pleine partie, le moteur ne peut pas retirer un siège : le joueur
-  devient **absent pour de bon** (`ABSENT`), ses actions sont jouées automatiquement (tout de
+  qui part devient **absent pour de bon** (`ABSENT`), ses actions sont jouées automatiquement (tout de
   suite si c'est son tour), ses blinds continuent d'être payées, et son jeton n'est plus
   valable (`JETON_JOUEUR_INVALIDE`). Il disparaît de `LOBBY_STATE`.
+- **(ajout)** Un joueur **exclu** en pleine partie se couche à son tour, puis il est éliminé à la fin
+  de la main (tout de suite entre deux mains). Ses jetons sont partagés à parts égales entre les
+  joueurs restants (`CHIPS_SHARED`, puis `ELIMINATED`) ; le reste va aux premiers sièges après le
+  sien. S'il ne reste qu'un joueur, la partie est finie. L'hôte peut aussi exclure un joueur déjà
+  parti, pour que ses jetons reviennent en jeu.
 - L'hôte-joueur ne peut pas s'exclure lui-même.
 
 ## 11. Erreurs et codes de fermeture
@@ -691,6 +721,8 @@ extrémités, sans caractère de contrôle ; l'unicité ignore la casse (`Alice`
 | Abattage | toutes les mains en lice (D5) | seulement les gagnantes ; les autres au choix du joueur (`SHOW_HAND`, §5.11) |
 | Regards | non prévu | `LOOK` et `LOOKING`, seulement entre versions qui les comprennent (`signals`) |
 | Gestes | non prévu | `GESTURE` et `GESTURED`, seulement entre versions qui les comprennent (`gestures`) |
+| Recaves | aucune | nouvelle chance accordée par l'hôte (`ASK_REBUY`, §5.14), seulement si l'hôte la connaît (`rebuys`) |
+| Exclusion | dans le salon | aussi en pleine partie, jetons partagés (§10.4) |
 | Fin de partie | `GAME_OVER` | `HAND_RESULT` → `TABLE_STATE` → `GAME_OVER` → `LOBBY_STATE (over)` ; une nouvelle partie peut être lancée |
 | Action tardive | `TEMPS_ECOULE` | aussi pour une action qui vise la dernière demande expirée du joueur (au lieu de `ACTION_PERIMEE`) |
 | Banque de temps | automatique | pas pour un joueur déconnecté ou absent |

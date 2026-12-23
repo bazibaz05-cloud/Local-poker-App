@@ -1,14 +1,20 @@
 import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
+import 'package:poker_local/app/history/hand_history.dart';
+import 'package:poker_local/app/session/host_session.dart';
 import 'package:poker_local/app/session/session_controller.dart';
+import 'package:poker_local/app/settings/local_store.dart';
+import 'package:poker_local/app/settings/settings_controller.dart';
 import 'package:poker_local/app/textes.dart';
 import 'package:poker_local/features/connection/session_effects.dart';
 import 'package:poker_local/features/table/table_screen.dart';
 import 'package:poker_local/features/table/table_ui.dart';
 import 'package:poker_local/network/network.dart';
 
+import '../network/net_harness.dart';
 import 'ui_fixtures.dart';
 
 /// Appels reçus par le canal `poker_local/device` simulé.
@@ -58,6 +64,85 @@ TableUi _withBank(TableUi ui, {int? bankMs, bool usingBank = false}) {
 }
 
 void main() {
+  testWidgets('une vibration à chaque tour, et la main dans l’historique', (
+    tester,
+  ) async {
+    final calls = mockDevice(tester);
+    int vibrations() => calls.where((c) => c.method == 'vibrate').length;
+    final container = ProviderContainer(
+      overrides: [localStoreProvider.overrideWithValue(MemoryStore())],
+    );
+    final controller = container.read(sessionProvider.notifier);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: container,
+        child: const SessionEffects(keepAwake: true, child: SizedBox()),
+      ),
+    );
+    await tester.runAsync(() async {
+      await controller.createTable(
+        config: TableConfig(startingStack: 1000),
+        network: const HostNetwork(ip: '127.0.0.1'),
+        playing: true,
+        pseudo: 'Hôte',
+      );
+      final session = container.read(sessionProvider);
+      final guest = PokerClient();
+      await guest.join(session.host!.loopbackTarget, 'Invité');
+      await eventually(() => session.host!.host.lobbyState.players.length == 2);
+      controller.startGame();
+      final me = session.client!;
+      final turns = <int>{};
+      // Chacun suit ou checke jusqu'à la fin de la main.
+      for (var i = 0; i < 8; i++) {
+        await eventually(
+          () =>
+              me.model.request != null ||
+              guest.model.request != null ||
+              (me.model.table?.phase == WirePhase.complete),
+        );
+        if (me.model.table?.phase == WirePhase.complete) break;
+        final mine = me.model.request;
+        if (mine != null) {
+          turns.add(mine.requestId);
+          expect(vibrations(), turns.length);
+          controller.act(
+            mine.options.canCheck
+                ? const PlayerAction.check()
+                : const PlayerAction.call(),
+          );
+          await eventually(() => me.model.request == null);
+        } else {
+          final asked = guest.model.request!;
+          guest.sendAction(
+            PlayerActionPayload.fromAction(
+              requestId: asked.requestId,
+              handNumber: asked.handNumber,
+              action: asked.options.canCheck
+                  ? const PlayerAction.check()
+                  : const PlayerAction.call(),
+            ),
+          );
+          await eventually(() => guest.model.request == null);
+        }
+      }
+      expect(turns, hasLength(greaterThan(2)));
+      expect(vibrations(), turns.length);
+      // Sans les vibrations dans les réglages, le téléphone se tait.
+      container
+          .read(settingsProvider.notifier)
+          .update((s) => s.copyWith(vibrationsOn: false));
+      await eventually(() => container.read(handHistoryProvider).isNotEmpty);
+      final hand = container.read(handHistoryProvider).first;
+      expect(hand.handNumber, 1);
+      expect(hand.me!.cards, hasLength(2));
+      await guest.close();
+      await controller.end();
+    });
+    await tester.pumpWidget(const SizedBox());
+    container.dispose();
+  });
+
   group('banque de temps', () {
     test('texte selon l’état de ma banque', () {
       final h = playingTable(3);

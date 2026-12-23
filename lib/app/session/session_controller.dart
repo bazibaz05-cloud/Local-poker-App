@@ -465,6 +465,12 @@ final class SessionController extends Notifier<SessionState> {
   /// Exclut un joueur.
   void kick(String playerId) => state.host?.host.kick(playerId);
 
+  /// Accepte ou refuse la nouvelle chance d'un joueur.
+  void answerRebuy(String playerId, {required bool accept}) {
+    final host = state.host?.host;
+    accept ? host?.acceptRebuy(playerId) : host?.refuseRebuy(playerId);
+  }
+
   // ---------------------------------------------------------------------------
   // Commandes du joueur
   // ---------------------------------------------------------------------------
@@ -495,6 +501,9 @@ final class SessionController extends Notifier<SessionState> {
 
   /// Montre mes cartes de la main [handNumber], entre deux mains.
   bool showHand(int handNumber) => state.client?.showHand(handNumber) ?? false;
+
+  /// Éliminé, je demande une nouvelle chance à l'hôte.
+  bool askRebuy() => state.client?.askRebuy() ?? false;
 
   /// Nouvelle tentative de connexion immédiate.
   void retryNow() => state.client?.retryNow();
@@ -540,23 +549,35 @@ final class SessionController extends Notifier<SessionState> {
   /// reprendre si l'appli est fermée ; l'oublie à la fin de la partie.
   void _watchForResume(PokerClient client) {
     unawaited(_saver?.cancel());
+    var forgotten = false;
+    void save() {
+      forgotten = false;
+      final session = client.session;
+      if (session == null) return;
+      unawaited(
+        _store.write(
+          savedKey,
+          jsonEncode({
+            ...session.toJson(),
+            'savedAt': DateTime.now().millisecondsSinceEpoch,
+          }),
+        ),
+      );
+    }
+
     _saver = client.events.listen((event) {
       switch (event) {
         case StatusChanged(status: ConnectionStatus.connected):
-          final session = client.session;
-          if (session != null) {
-            unawaited(
-              _store.write(
-                savedKey,
-                jsonEncode({
-                  ...session.toJson(),
-                  'savedAt': DateTime.now().millisecondsSinceEpoch,
-                }),
-              ),
-            );
-          }
+          save();
         case MessageReceived(change: ModelChange(type: MessageType.gameOver)):
+          forgotten = true;
           unawaited(_store.remove(savedKey));
+        case MessageReceived(
+              change: ModelChange(payload: TableStatePayload(isOver: false)),
+            )
+            when forgotten:
+          // Un joueur est revenu : la partie continue.
+          save();
         default:
       }
     });
@@ -619,6 +640,7 @@ final class HostView {
     required this.paused,
     this.looking = const {},
     this.gestures = const {},
+    this.rebuyAsks = const [],
     this.styles = const {},
   });
 
@@ -645,6 +667,9 @@ final class HostView {
 
   /// Dernier geste de chaque siège.
   final Map<int, SeatGesture> gestures;
+
+  /// Joueurs qui demandent une nouvelle chance.
+  final List<RebuyAsk> rebuyAsks;
 
   /// Apparence choisie par chaque joueur, par identifiant.
   final Map<String, PlayerStyle> styles;
@@ -677,6 +702,7 @@ final class HostViewController extends Notifier<HostView?> {
     paused: session.host.isPaused,
     looking: session.host.lookingSeats,
     gestures: session.host.gestures,
+    rebuyAsks: session.host.rebuyAsks,
     styles: session.host.styles,
   );
 }

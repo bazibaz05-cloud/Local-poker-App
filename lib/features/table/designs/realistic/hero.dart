@@ -68,7 +68,11 @@ final class Hero {
           );
         }
       } else if (show == null) {
-        _heldCards(g, me, raised, x, y, w);
+        // Couché : cartes estompées, sauf quand je les regarde.
+        g.withAlpha(
+          me.kept ? 0.45 + 0.55 * raised : 1,
+          () => _heldCards(g, me, raised, x, y, w),
+        );
       } else {
         for (var i = 0; i < min(2, me.cards.length); i++) {
           final card = me.cards[i];

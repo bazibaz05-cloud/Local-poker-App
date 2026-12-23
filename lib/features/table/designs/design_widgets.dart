@@ -414,7 +414,7 @@ class PeekHand extends StatelessWidget {
     if (cards == null) {
       return SizedBox(width: double.infinity, height: restWidth * 0.3);
     }
-    final faded = model.out && !model.myCardsShown;
+    final faded = model.out && !up;
     return TweenAnimationBuilder<double>(
       tween: Tween(end: up ? 1 : 0),
       duration: model.reducedMotion ? Duration.zero : duration,
@@ -574,6 +574,10 @@ class DesignMenu extends StatelessWidget {
           value: c.settings,
           child: const Text(Textes.settingsTitle),
         ),
+        if (c.history case final history?)
+          PopupMenuItem(value: history, child: const Text(Textes.history)),
+        if (c.players case final players?)
+          PopupMenuItem(value: players, child: const Text(Textes.kickPlayer)),
         if (model.ui.isHost && !t.isOver)
           PopupMenuItem(
             value: () => t.paused ? c.resume() : c.pause(),

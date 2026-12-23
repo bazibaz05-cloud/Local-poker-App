@@ -3,9 +3,12 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/history/hand_history.dart';
 import '../../app/session/session_controller.dart';
+import '../../app/settings/settings_controller.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
+import '../../network/network.dart';
 import '../../platform/device_channel.dart';
 import '../../platform/platform_providers.dart';
 
@@ -21,7 +24,8 @@ Future<void> reconnectWifiWithFeedback(
 }
 
 /// Effets de la session sur le téléphone : écran gardé allumé pendant le
-/// salon et la partie, connexion vérifiée au retour au premier plan.
+/// salon et la partie, connexion vérifiée au retour au premier plan,
+/// vibration à mon tour, historique des mains tenu à jour.
 class SessionEffects extends ConsumerStatefulWidget {
   /// Crée les effets.
   const SessionEffects({
@@ -44,6 +48,8 @@ class _SessionEffectsState extends ConsumerState<SessionEffects> {
   late final DeviceChannel _device = ref.read(deviceChannelProvider);
   late final AppLifecycleListener _lifecycle;
   bool? _awake;
+  StreamSubscription<ClientEvent>? _turns;
+  int? _requestId;
 
   @override
   void initState() {
@@ -51,7 +57,29 @@ class _SessionEffectsState extends ConsumerState<SessionEffects> {
     _lifecycle = AppLifecycleListener(
       onResume: () => ref.read(sessionProvider.notifier).onAppResumed(),
     );
+    ref
+      ..listenManual(handHistoryProvider, (_, _) {})
+      ..listenManual(sessionProvider.select((s) => s.client), (_, client) {
+        unawaited(_turns?.cancel());
+        _turns = client?.events.listen(_onEvent);
+        _requestId = client?.model.request?.requestId;
+      }, fireImmediately: true);
     _sync();
+  }
+
+  /// Vibre à chaque nouvelle demande, quel que soit l'écran affiché. Une
+  /// demande répétée (banque de temps, reconnexion) ne vibre pas.
+  void _onEvent(ClientEvent event) {
+    if (event
+        case MessageReceived(
+          change: ModelChange(payload: ActionRequestPayload(:final requestId)),
+        )
+        when requestId != _requestId) {
+      _requestId = requestId;
+      if (ref.read(settingsProvider).vibrationsOn) {
+        unawaited(_device.vibrate());
+      }
+    }
   }
 
   @override
@@ -69,6 +97,7 @@ class _SessionEffectsState extends ConsumerState<SessionEffects> {
   @override
   void dispose() {
     _lifecycle.dispose();
+    unawaited(_turns?.cancel());
     if (_awake ?? false) unawaited(_device.keepScreenOn(false));
     super.dispose();
   }

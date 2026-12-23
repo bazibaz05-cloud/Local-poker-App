@@ -100,6 +100,8 @@ rejoindre un Wi-Fi automatiquement » et propose « J'ai rejoint le Wi-Fi ».
 | 6.5 | « Tous les sons sur ce téléphone ». | Ce téléphone joue tous les sons. |
 | 6.6 | 5 dernières secondes de mon minuteur. | Bip et vibration à chaque seconde, seulement chez moi. |
 | 6.7 | Salon et partie, sans toucher l'écran pendant 5 minutes. | L'écran ne s'éteint pas. De retour à l'accueil, il s'éteint de nouveau normalement. |
+| 6.8 | Android : attendre son tour, téléphone posé, dans chaque design. | Une vibration nette (deux coups) au début du tour, une seule fois. Rien si « Vibrations » est coupé. |
+| 6.9 | Réglages > « Choisir les sons » > couper « Radio » pendant qu'elle joue (réaliste). | La radio s'arrête, les autres sons restent. |
 
 ## 7. Reconnexion et arrière-plan
 
@@ -117,5 +119,7 @@ rejoindre un Wi-Fi automatiquement » et propose « J'ai rejoint le Wi-Fi ».
 
 - 8 téléphones (ou 4 téléphones et la démonstration) : une partie jusqu'au bout, avec au moins
   un tapis multiple (pots secondaires), une pause de l'hôte, un joueur qui quitte et revient.
+- L'hôte exclut un joueur en pleine main : il se couche, ses jetons sont partagés à la fin.
+- Un joueur sans jetons demande une nouvelle chance : l'hôte refuse, puis accepte à la main suivante.
 - Vérifier que l'appli n'utilise jamais internet : mode avion puis Wi-Fi seul sur tous les
   téléphones.

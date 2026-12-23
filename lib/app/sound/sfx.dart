@@ -1,3 +1,5 @@
+import 'sound_kind.dart';
+
 /// Sons de l'appli (fichiers WAV de `assets/sounds/`, générés par
 /// `tool/generate_placeholder_sounds.dart`).
 enum Sfx {
@@ -38,6 +40,9 @@ enum Sfx {
 
   /// Durée maximale du son (PLAN §9.7), pour libérer le lecteur.
   final int maxDurationMs;
+
+  /// Famille, pour les réglages.
+  SoundKind get kind => this == timerAlert ? SoundKind.timer : SoundKind.table;
 
   /// Chemin de l'asset d'une variante, relatif à `assets/`.
   static String assetOf(String file) => 'sounds/$file.wav';

@@ -44,6 +44,9 @@ final class HostCommandException implements Exception {
   String toString() => 'HostCommandException: $message';
 }
 
+/// Joueur éliminé qui demande une nouvelle chance.
+typedef RebuyAsk = ({String id, String pseudo});
+
 /// Observateur des messages sortants (audit de la simulation, journaux).
 typedef OutgoingObserver = void Function(
   String playerId,
@@ -130,6 +133,11 @@ final class TableHost {
   TableStatePayload? _lastTableState;
   GameOverPayload? _lastGameOver;
   final StreamController<void> _changes = StreamController<void>.broadcast();
+  final StreamController<TableStatePayload> _states =
+      StreamController<TableStatePayload>.broadcast();
+
+  /// Demandes de nouvelle chance en attente de l'hôte.
+  final Set<String> _rebuyAsks = {};
 
   // ---------------------------------------------------------------------------
   // Lecture (interface de l'hôte, tests)
@@ -161,6 +169,16 @@ final class TableHost {
 
   /// Notifie chaque changement d'état (pour l'interface de l'hôte).
   Stream<void> get changes => _changes.stream;
+
+  /// Chaque instantané public envoyé, dans l'ordre.
+  Stream<TableStatePayload> get states => _states.stream;
+
+  /// Joueurs éliminés qui attendent une réponse à leur demande de nouvelle
+  /// chance, dans l'ordre des demandes.
+  List<RebuyAsk> get rebuyAsks => [
+    for (final id in _rebuyAsks)
+      if (_memberById(id) case final m?) (id: id, pseudo: m.pseudo),
+  ];
 
   /// Identifiants des joueurs inscrits, dans l'ordre d'arrivée.
   List<String> get playerIds => [for (final m in _members) m.id];
@@ -304,7 +322,8 @@ final class TableHost {
         ..absent = false
         ..consecutiveTimeouts = 0
         ..timeBankMs = bank
-        ..looking = false;
+        ..looking = false
+        ..refusedAt = null;
     }
     _forgetShownHands();
     _gestures = const {};
@@ -313,6 +332,7 @@ final class TableHost {
     _request = null;
     _lastExpired = null;
     _lastGameOver = null;
+    _rebuyAsks.clear();
     _pendingEvents.clear();
     _log('Partie $_gameNumber lancée avec ${_members.length} joueurs.');
 
@@ -379,7 +399,9 @@ final class TableHost {
   }
 
   /// Exclut le joueur [playerId]. Dans le salon, il est retiré ; pendant la
-  /// partie, il devient absent pour de bon (ses blinds restent payées).
+  /// partie, il se couche, puis il est éliminé et ses jetons sont partagés
+  /// entre les autres.
+  /// Un joueur déjà parti peut être exclu aussi : sa place se libère.
   void kick(String playerId) {
     final member = _memberById(playerId);
     if (member == null) throw const HostCommandException('Joueur inconnu.');
@@ -392,7 +414,28 @@ final class TableHost {
       _sendError(session, ErrorCode.excluParHote, fatal: true);
       _closeSession(session, CloseCodes.refused, ErrorCode.excluParHote.wire);
     }
-    _depart(member);
+    _depart(member, expelled: true);
+  }
+
+  /// Accepte la nouvelle chance demandée par [playerId] : il reçoit le tapis
+  /// de départ et revient à la prochaine main. Une partie finie reprend.
+  /// Renvoie faux si la demande n'a plus d'objet.
+  bool acceptRebuy(String playerId) {
+    final member = _memberById(playerId);
+    if (member == null || !_rebuyAsks.contains(playerId)) return false;
+    if (!_canRebuy(member)) {
+      _refuseRebuy(member);
+      return false;
+    }
+    _grantRebuy(member);
+    return true;
+  }
+
+  /// Refuse la nouvelle chance demandée par [playerId] : il pourra la
+  /// redemander après la main suivante.
+  void refuseRebuy(String playerId) {
+    final member = _memberById(playerId);
+    if (member != null && _rebuyAsks.contains(playerId)) _refuseRebuy(member);
   }
 
   /// Ferme la table : toutes les connexions sont fermées.
@@ -412,6 +455,7 @@ final class TableHost {
     _sweepTask?.cancel();
     _sweepTask = null;
     unawaited(_changes.close());
+    unawaited(_states.close());
   }
 
   // ---------------------------------------------------------------------------
@@ -454,6 +498,8 @@ final class TableHost {
         _onShowHand(member, ShowHandPayload.fromJson(payload));
       case MessageType.gesture:
         _onGesture(member, GesturePayload.fromJson(payload).gesture);
+      case MessageType.askRebuy:
+        _onAskRebuy(member);
       case MessageType.setStyle:
         final style = SetStylePayload.fromJson(payload).style;
         if (style == member.style) return;
@@ -639,6 +685,77 @@ final class TableHost {
     );
     _broadcast(MessageType.showdown, buildShowdown(hand, publicSeats).toJson());
     _publish();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Nouvelle chance
+  // ---------------------------------------------------------------------------
+
+  /// Vrai si [member] est éliminé et peut revenir dans la partie, en cours ou
+  /// tout juste finie.
+  bool _canRebuy(_Member member) {
+    final game = _game;
+    final seat = member.seat;
+    if (game == null || seat == null || member.departed) return false;
+    if (_phase == TablePhase.lobby || !game.players[seat].isEliminated) {
+      return false;
+    }
+    // Après la fin, il faut encore quelqu'un contre qui jouer.
+    return _phase == TablePhase.playing ||
+        game.players.every((p) => p.isEliminated || _memberById(p.id) != null);
+  }
+
+  void _onAskRebuy(_Member member) {
+    // Sans objet : ce n'est pas une erreur de jeu.
+    if (!_canRebuy(member) || _rebuyAsks.contains(member.id)) return;
+    if (member.id == _hostPlayerId) {
+      _grantRebuy(member);
+      return;
+    }
+    if (member.refusedAt == _game!.handNumber) {
+      // Déjà refusé : l'hôte n'est pas dérangé deux fois de suite.
+      _refuseRebuy(member);
+      return;
+    }
+    _log('Nouvelle chance demandée : ${member.pseudo}.');
+    _rebuyAsks.add(member.id);
+    _publish();
+  }
+
+  void _refuseRebuy(_Member member) {
+    _rebuyAsks.remove(member.id);
+    member.refusedAt = _game?.handNumber;
+    _pendingEvents.add(
+      TableEvent(TableEventType.rebuyRefused, {'seat': member.seat}),
+    );
+    _publish();
+  }
+
+  void _grantRebuy(_Member member) {
+    _log('Nouvelle chance : ${member.pseudo}.');
+    _rebuyAsks.remove(member.id);
+    member
+      ..refusedAt = null
+      ..absent = false
+      ..consecutiveTimeouts = 0;
+    final events = _game!.rebuy(member.seat!, _config.startingStack);
+    _pendingEvents.addAll(events.map(encodeGameEvent));
+    if (_phase == TablePhase.over) _resumeGame();
+    _publish();
+    _broadcastLobby();
+  }
+
+  /// La partie finie reprend : un joueur est revenu.
+  void _resumeGame() {
+    _phase = TablePhase.playing;
+    _lastGameOver = null;
+    final now = _clock.nowMs();
+    if (_config.levelDuration case final level?
+        when _game!.pendingLevelIndex < _config.blindStructure.lastIndex) {
+      _levelTimer.start(now + timings.scale(level).inMilliseconds, _onLevel);
+    }
+    _nextHandAt = now + timings.betweenHands.inMilliseconds;
+    _stepTimer.start(_nextHandAt!, _onNextHand);
   }
 
   void _forgetShownHands() {
@@ -990,6 +1107,7 @@ final class TableHost {
 
   void _finishGame(GameOver over) {
     _phase = TablePhase.over;
+    _paused = false;
     _actionTimer.cancel();
     _stepTimer.cancel();
     _levelTimer.cancel();
@@ -1025,27 +1143,39 @@ final class TableHost {
     _notify();
   }
 
-  /// Le joueur quitte la table (départ ou exclusion).
-  void _depart(_Member member) {
+  /// Le joueur quitte la table (départ, ou exclusion si [expelled]).
+  void _depart(_Member member, {bool expelled = false}) {
+    _rebuyAsks.remove(member.id);
     if (_phase != TablePhase.playing || member.seat == null) {
       _members.remove(member);
       _broadcastLobby();
       _notify();
       return;
     }
-    // En pleine partie, le moteur ne peut pas retirer un siège : le joueur
-    // devient absent pour de bon et son jeton n'est plus valable.
-    member
-      ..departed = true
-      ..absent = true;
-    _pendingEvents.add(
-      TableEvent(TableEventType.absent, {'seat': member.seat}),
-    );
+    // En pleine partie, son siège reste jusqu'à ce qu'il n'ait plus de
+    // jetons : il devient absent pour de bon et son jeton n'est plus valable.
+    if (!member.departed) {
+      member
+        ..departed = true
+        ..absent = true;
+      _pendingEvents.add(
+        TableEvent(TableEventType.absent, {'seat': member.seat}),
+      );
+    }
+    final events = expelled ? _game!.expel(member.seat!) : const <GameEvent>[];
+    _pendingEvents.addAll(events.map(encodeGameEvent));
+    final over = events.whereType<GameOver>().firstOrNull;
+    if (over != null) _finishGame(over);
     final request = _request;
     if (request != null && request.playerId == member.id) {
-      _actionTimer.start(_clock.nowMs(), _onActionTimer);
+      _actionTimer.start(_paused ? _pausedAt : _clock.nowMs(), _onActionTimer);
+      // En pause, son action attend la reprise.
+      if (_paused) _actionTimer.freeze();
     }
     _publish();
+    if (over != null) {
+      _broadcast(MessageType.gameOver, _lastGameOver!.toJson());
+    }
     _broadcastLobby();
     _notify();
   }
@@ -1093,6 +1223,7 @@ final class TableHost {
     _pendingEvents.clear();
     _lastTableState = state;
     _broadcast(MessageType.tableState, state.toJson());
+    if (!_states.isClosed) _states.add(state);
     _notify();
   }
 
@@ -1141,6 +1272,7 @@ final class TableHost {
             ),
       nextHandAt: _paused ? null : _nextHandAt,
       totalChips: game.totalChips,
+      rebuyAsks: {for (final id in _rebuyAsks) ?_memberById(id)?.seat},
       seats: [
         for (final s in view.seats)
           SeatState(
@@ -1354,6 +1486,9 @@ final class _Member {
 
   /// Son appli comprend `GESTURED`.
   bool gestures = false;
+
+  /// Main pendant laquelle l'hôte lui a refusé une nouvelle chance.
+  int? refusedAt;
 
   /// Son personnage, ses cartes et ses jetons, s'il les a choisis.
   PlayerStyle? style;

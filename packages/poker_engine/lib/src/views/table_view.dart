@@ -150,7 +150,9 @@ final class TableView {
     return SeatView(
       seat: p.seat,
       playerId: p.id,
-      stack: hp?.stack ?? p.stack,
+      // Entre deux mains, une exclusion ou une nouvelle chance change les
+      // tapis.
+      stack: complete ? p.stack : hp?.stack ?? p.stack,
       committedStreet: hp?.committedStreet ?? 0,
       status: status,
       hasCards: hp != null && !hp.hasFolded,

@@ -100,7 +100,7 @@ class _MyHandState extends State<MyHand> {
                     child: PlayingCardView(
                       card: _visible ? card : null,
                       width: widget.cardWidth,
-                      dimmed: widget.folded,
+                      dimmed: widget.folded && !_visible,
                       style: widget.style,
                     ),
                   ),

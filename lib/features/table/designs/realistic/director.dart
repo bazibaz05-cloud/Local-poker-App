@@ -172,10 +172,14 @@ final class SceneDirector {
         ..name = seat.pseudo
         ..stack = seat.stack
         ..bet = seat.bet
-        ..hole = seat.hasCards && !folded && !out ? 2 : 0
+        // Couché, je garde mes cartes en main pour les revoir.
+        ..hole = !out && (folded ? i == 0 && cards != null : seat.hasCards)
+            ? 2
+            : 0
         ..cards = cards ?? const []
         ..show = seat.cards != null && !out ? 1 : null
-        ..fold = folded ? 1 : 0
+        ..fold = folded && i > 0 ? 1 : 0
+        ..kept = folded && i == 0
         ..arm = 0
         ..tap = 0
         ..gone = out && !_leaving.contains(i)
@@ -311,6 +315,7 @@ final class SceneDirector {
               ..bet = 0
               ..hole = 0
               ..fold = 0
+              ..kept = false
               ..show = null
               ..cards = i == 0 ? _model.ui.myCards ?? const [] : const []
               ..sad = false
@@ -352,6 +357,10 @@ final class SceneDirector {
           t += 0.3;
         case TableEventType.fold when p >= 0:
           _say(p, SayKind.fold.label, at: t);
+          if (p == 0) {
+            _acts.add(_Act(_now + t, 0, done: () => s.poses[0].kept = true));
+            break;
+          }
           _acts.add(
             _Act(
               _now + t,
