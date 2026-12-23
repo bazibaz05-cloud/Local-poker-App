@@ -22,7 +22,8 @@ permissions:
 
 concurrency:
   group: windows-${{ github.ref }}
-  cancel-in-progress: true
+  # Une compilation commencée va au bout : elle fournit un installateur.
+  cancel-in-progress: false
 
 env:
   FLUTTER_VERSION: 3.50.3
