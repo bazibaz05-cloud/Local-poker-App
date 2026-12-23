@@ -107,6 +107,16 @@ final class PokerServer {
     return client;
   }
 
+  /// « gzip;q=0 » est un refus.
+  static bool _acceptsGzip(List<String>? accepted) => (accepted ?? const [])
+      .expand((value) => value.toLowerCase().split(','))
+      .map(HeaderValue.parse)
+      .any(
+        (coding) =>
+            coding.value == 'gzip' &&
+            (double.tryParse(coding.parameters['q'] ?? '1') ?? 0) > 0,
+      );
+
   Future<void> _sendPage(HttpRequest request) async {
     final response = request.response;
     try {
@@ -128,8 +138,7 @@ final class PokerServer {
           ..set(HttpHeaders.varyHeader, HttpHeaders.acceptEncodingHeader);
         // Tous les navigateurs acceptent gzip ; sinon, on décompresse.
         final accepted = request.headers[HttpHeaders.acceptEncodingHeader];
-        final asGzip =
-            file.gzipped && (accepted?.join().contains('gzip') ?? false);
+        final asGzip = file.gzipped && _acceptsGzip(accepted);
         if (asGzip) {
           response.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
         }

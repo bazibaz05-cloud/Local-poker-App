@@ -104,6 +104,12 @@ void main() {
     for (final text in ['B', 'Bi', 'Billy']) {
       tester.testTextInput.enterText(text);
       await tester.pumpAndSettle();
+      final input = find.descendant(
+        of: field,
+        matching: find.byType(EditableText),
+      );
+      final focus = tester.widget<EditableText>(input).focusNode;
+      expect(focus.hasFocus, isTrue);
       expect(tester.testTextInput.isVisible, isTrue);
     }
     expect(find.text('Billy'), findsOneWidget);

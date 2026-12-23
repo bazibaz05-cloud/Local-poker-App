@@ -83,13 +83,29 @@ void main() {
       expect(await get('/main.dart.js'), (200, 'jeu()', 'text/javascript'));
       final plain = HttpClient()..autoUncompress = false;
       addTearDown(plain.close);
-      final request = await plain.getUrl(
-        Uri.parse('http://127.0.0.1:$port/main.dart.js'),
-      );
-      request.headers.removeAll(HttpHeaders.acceptEncodingHeader);
-      final response = await request.close();
-      expect(response.headers[HttpHeaders.contentEncodingHeader], isNull);
-      expect(await utf8.decodeStream(response), 'jeu()');
+      for (final (accepted, encoding) in [
+        (null, null),
+        ('gzip;q=0', null),
+        ('identity, GZIP; q=0.5', 'gzip'),
+      ]) {
+        final request = await plain.getUrl(
+          Uri.parse('http://127.0.0.1:$port/main.dart.js'),
+        );
+        request.headers.removeAll(HttpHeaders.acceptEncodingHeader);
+        if (accepted != null) {
+          request.headers.set(HttpHeaders.acceptEncodingHeader, accepted);
+        }
+        final response = await request.close();
+        expect(
+          response.headers.value(HttpHeaders.contentEncodingHeader),
+          encoding,
+          reason: accepted,
+        );
+        final body = encoding == null
+            ? response
+            : response.transform(gzip.decoder);
+        expect(await utf8.decodeStream(body), 'jeu()');
+      }
       expect((await get('/autre.txt')).$1, 404);
       expect((await get(webSocketPath)).$1, 404);
       asked.clear();
