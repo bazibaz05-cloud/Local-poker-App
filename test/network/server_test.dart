@@ -81,6 +81,15 @@ void main() {
       expect(await get('/'), (200, '<p>Poker</p>', 'text/html'));
       // Décompressé par le client, comme par un navigateur.
       expect(await get('/main.dart.js'), (200, 'jeu()', 'text/javascript'));
+      final plain = HttpClient()..autoUncompress = false;
+      addTearDown(plain.close);
+      final request = await plain.getUrl(
+        Uri.parse('http://127.0.0.1:$port/main.dart.js'),
+      );
+      request.headers.removeAll(HttpHeaders.acceptEncodingHeader);
+      final response = await request.close();
+      expect(response.headers[HttpHeaders.contentEncodingHeader], isNull);
+      expect(await utf8.decodeStream(response), 'jeu()');
       expect((await get('/autre.txt')).$1, 404);
       expect((await get(webSocketPath)).$1, 404);
       asked.clear();

@@ -125,11 +125,19 @@ final class PokerServer {
           ..set(HttpHeaders.contentTypeHeader, webContentType(path))
           // Une autre table, d'une autre version, peut avoir la même adresse.
           ..set(HttpHeaders.cacheControlHeader, 'no-cache')
-          ..contentLength = file.bytes.length;
-        if (file.gzipped) {
+          ..set(HttpHeaders.varyHeader, HttpHeaders.acceptEncodingHeader);
+        // Tous les navigateurs acceptent gzip ; sinon, on décompresse.
+        final accepted = request.headers[HttpHeaders.acceptEncodingHeader];
+        final asGzip =
+            file.gzipped && (accepted?.join().contains('gzip') ?? false);
+        if (asGzip) {
           response.headers.set(HttpHeaders.contentEncodingHeader, 'gzip');
         }
-        if (request.method == 'GET') response.add(file.bytes);
+        final bytes = file.gzipped && !asGzip
+            ? gzip.decode(file.bytes)
+            : file.bytes;
+        response.contentLength = bytes.length;
+        if (request.method == 'GET') response.add(bytes);
       }
       await response.close();
     } on Object {

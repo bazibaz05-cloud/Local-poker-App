@@ -181,6 +181,8 @@ final class BrowserSaloonAudio implements SaloonPlayer {
     );
     if (start == _start) {
       _playing = sound;
+      // Le prochain appel doit relancer le morceau.
+      if (sound == null) _music = null;
     } else {
       sound?.stop();
     }
