@@ -87,6 +87,7 @@ class MinimalDesign extends StatelessWidget {
                   width: width,
                   radius: _radius,
                   back: _Back(theme: theme, em: em),
+                  style: model.myStyle,
                 )
               : FlatCard(
                   card: card,

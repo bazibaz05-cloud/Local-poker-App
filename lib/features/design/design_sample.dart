@@ -4,8 +4,8 @@ import '../../network/network.dart';
 import '../table/table_ui.dart';
 
 /// Main d'exemple des aperçus : un tirage couleur au flop, c'est à moi de
-/// parler.
-TableUi designSample() {
+/// parler. [style] : mon apparence.
+TableUi designSample({PlayerStyle? style}) {
   const names = ['Vous', 'Léa', 'Karim', 'Sofia', 'Tom'];
   const stacks = [1860, 2140, 1900, 1720, 2060];
   const bets = [0, 0, 60, 0, 0];
@@ -27,6 +27,7 @@ TableUi designSample() {
     config: TableConfig(),
     remainingMs: (_) => 24000,
     myId: 'p0',
+    styles: {'p0': ?style},
     mySeat: 0,
     myCards: Card.parseAll('JhTh'),
     looking: const {3},

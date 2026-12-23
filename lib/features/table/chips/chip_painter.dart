@@ -3,6 +3,8 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../../../app/format.dart';
 import '../../../app/theme.dart';
+import '../../../network/protocol/player_style.dart';
+import '../../style/style_view.dart';
 
 /// Piles à dessiner pour un montant (fonction pure, testée) : une pile par
 /// valeur de jeton, de la plus forte à la plus faible, chacune limitée à
@@ -24,13 +26,16 @@ List<ChipCount> chipStacksFor(
 /// Dessine des piles de jetons vues de trois quarts.
 class ChipStackPainter extends CustomPainter {
   /// Crée le peintre.
-  ChipStackPainter({required this.stacks, required this.chipWidth});
+  ChipStackPainter({required this.stacks, required this.chipWidth, this.style});
 
   /// Piles (voir [chipStacksFor]).
   final List<ChipCount> stacks;
 
   /// Largeur d'un jeton.
   final double chipWidth;
+
+  /// Apparence du joueur à qui sont les jetons, dessinés alors en pixels.
+  final PlayerStyle? style;
 
   /// Hauteur d'un jeton à plat (ellipse).
   double get chipHeight => chipWidth * 0.42;
@@ -55,9 +60,33 @@ class ChipStackPainter extends CustomPainter {
       final color = Color(stacks[i].denomination.color);
       for (var j = 0; j < stacks[i].count; j++) {
         final top = size.height - chipHeight - j * thickness;
-        _chip(canvas, Rect.fromLTWH(left, top, chipWidth, chipHeight), color);
+        final rect = Rect.fromLTWH(left, top, chipWidth, chipHeight);
+        final style = this.style;
+        style == null
+            ? _chip(canvas, rect, color)
+            : _pixelChip(canvas, rect, color, style);
       }
     }
+  }
+
+  void _pixelChip(Canvas canvas, Rect rect, Color color, PlayerStyle style) {
+    final argb = color.toARGB32() & 0xFFFFFF;
+    final chip = PixelSprite.chip(
+      style,
+      color: argb,
+      // Des marques claires se perdraient sur un jeton blanc ou jaune.
+      mark: color.computeLuminance() > 0.5 ? 0xC4533F : 0xFDF3DC,
+    );
+    final height = rect.width * chip.height / chip.width;
+    chip.paint(
+      canvas,
+      Rect.fromLTWH(
+        rect.left,
+        rect.bottom + thickness * 0.6 - height,
+        rect.width,
+        height,
+      ),
+    );
   }
 
   void _chip(Canvas canvas, Rect rect, Color color) {
@@ -97,7 +126,9 @@ class ChipStackPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(ChipStackPainter old) =>
-      old.chipWidth != chipWidth || !_same(old.stacks, stacks);
+      old.chipWidth != chipWidth ||
+      old.style != style ||
+      !_same(old.stacks, stacks);
 
   static bool _same(List<ChipCount> a, List<ChipCount> b) {
     if (a.length != b.length) return false;
@@ -120,6 +151,7 @@ class ChipStackView extends StatelessWidget {
     this.chipWidth = 16,
     this.showLabel = true,
     this.maxStacks = 3,
+    this.style,
     super.key,
   });
 
@@ -138,11 +170,18 @@ class ChipStackView extends StatelessWidget {
   /// Nombre maximal de piles.
   final int maxStacks;
 
+  /// Apparence du joueur à qui sont les jetons.
+  final PlayerStyle? style;
+
   @override
   Widget build(BuildContext context) {
     if (amount <= 0) return const SizedBox.shrink();
     final stacks = chipStacksFor(amount, chipSet, maxStacks: maxStacks);
-    final painter = ChipStackPainter(stacks: stacks, chipWidth: chipWidth);
+    final painter = ChipStackPainter(
+      stacks: stacks,
+      chipWidth: chipWidth,
+      style: style,
+    );
     return Semantics(
       label: '${formatChips(amount)} jetons',
       excludeSemantics: true,

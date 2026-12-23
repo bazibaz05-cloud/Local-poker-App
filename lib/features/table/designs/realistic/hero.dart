@@ -1,14 +1,11 @@
 import 'dart:math';
 
+import '../../../../network/protocol/player_style.dart';
+import '../../../style/style_looks.dart';
 import 'pixel_props.dart';
 import 'raster.dart';
 import 'room_acts.dart';
 import 'scene_state.dart';
-
-const _skin = 0xE2A57E;
-const _shade = 0xA8604F;
-const _light = 0xF6C9A2;
-const _sleeve = 0x3B6F8A;
 
 /// Le joueur vu de ses yeux : ses mains, ses cartes, ses jetons, son verre et
 /// son cigare.
@@ -21,6 +18,15 @@ final class Hero {
 
   /// Cartes et jetons.
   final Props props;
+
+  /// Mon apparence : couleur de mes mains et de mes manches, mes cartes, mes
+  /// jetons.
+  PlayerStyle style = const PlayerStyle();
+
+  int get _skin => StyleLooks.color(style, StylePart.skin);
+  int get _shade => blend(_skin, 0x7A2F38, 0.5);
+  int get _light => lighter(_skin, 0.6);
+  int get _sleeve => StyleLooks.color(style, StylePart.outfitColor);
 
   int get _w => plan.width;
   int get _h => plan.height;
@@ -56,7 +62,7 @@ final class Hero {
         for (var i = 0; i < me.hole; i++) {
           final k = 1 - e * 0.6;
           g.image(
-            props.backOf(px(w * k), px(38 * k)),
+            props.backOf(px(w * k), px(38 * k), style),
             mixNum(x - 37 + i * 32, plan.muck.x - 10 + i * 5, e),
             mixNum(y - 40, plan.muck.y - 14, e) - sin(fold * pi) * 10,
           );
@@ -75,6 +81,7 @@ final class Hero {
             38,
             54,
             ease(clip(show * 1.4 - 0.4 * i)),
+            style,
           );
           if (s.glow > 0 && s.winning.contains(card)) {
             drawGlow(
@@ -101,7 +108,7 @@ final class Hero {
       g.withAlpha(shadow, () => g.rect(left - 1, bottom - 2, w + 4, 4, 0));
       if (f < 34) {
         g.image(
-          props.backOf(w, 40),
+          props.backOf(w, 40, style),
           left,
           bottom - 40 - raised * 2,
           from: (0, 0, w, 40 - lift),
@@ -109,7 +116,13 @@ final class Hero {
       }
       if (f <= 3) continue;
       final top = bottom - lift - f;
-      g.rect(left - 1, top - 2, w + 2, 2, darker(props.back, 0.4));
+      g.rect(
+        left - 1,
+        top - 2,
+        w + 2,
+        2,
+        darker(StyleLooks.color(style, StylePart.backColor), 0.4),
+      );
       if (i < me.cards.length) {
         g.image(props.face(me.cards[i], w, 56), left, top, from: (0, 0, w, f));
       } else {
@@ -261,7 +274,14 @@ final class Hero {
       for (final row in const [0, 1]) {
         for (final c in chips) {
           if (c.up != lifted || c.row != row) continue;
-          props.chip(g, c.value, c.x, c.y + (lifted ? bob : 0), big: true);
+          props.chip(
+            g,
+            c.value,
+            c.x,
+            c.y + (lifted ? bob : 0),
+            big: true,
+            style: style,
+          );
         }
       }
     }

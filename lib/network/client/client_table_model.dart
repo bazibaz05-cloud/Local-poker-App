@@ -3,6 +3,7 @@ import 'package:poker_engine/poker_engine.dart';
 import '../protocol/game_payloads.dart';
 import '../protocol/message.dart';
 import '../protocol/message_type.dart';
+import '../protocol/player_style.dart';
 import '../protocol/session_payloads.dart';
 
 /// Changement appliqué au modèle par un message de l'hôte.
@@ -60,6 +61,10 @@ final class ClientTableModel {
 
   /// Dernier geste de chaque siège.
   Map<int, SeatGesture> gestures = const {};
+
+  /// Apparence choisie par chaque joueur, par identifiant. Un joueur parti
+  /// n'est plus dans le salon mais garde la sienne à la table.
+  Map<String, PlayerStyle> styles = const {};
   int _gestureCount = 0;
 
   /// Dernière erreur reçue.
@@ -112,6 +117,11 @@ final class ClientTableModel {
       case MessageType.lobbyState:
         final state = LobbyStatePayload.fromJson(json);
         lobby = state;
+        styles = {
+          for (final MapEntry(:key, :value) in styles.entries)
+            if (!state.players.any((p) => p.id == key)) key: value,
+          for (final p in state.players) p.id: ?p.style,
+        };
         return ModelChange(message.type, state);
       case MessageType.startGame:
         final start = StartGamePayload.fromJson(json);
@@ -189,6 +199,7 @@ final class ClientTableModel {
           MessageType.look ||
           MessageType.showHand ||
           MessageType.gesture ||
+          MessageType.setStyle ||
           MessageType.ping:
         return null;
     }
@@ -212,6 +223,7 @@ final class ClientTableModel {
     gameOver = null;
     lookingState = null;
     gestures = const {};
+    styles = const {};
     lastError = null;
     snaps = 0;
   }

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
 
+import '../../../network/protocol/player_style.dart';
+import '../../style/style_view.dart';
 import 'card_painter.dart';
 
 /// Carte à jouer, face visible ou dos, avec son libellé d'accessibilité
@@ -13,13 +15,15 @@ class PlayingCardView extends StatelessWidget {
     this.width = 48,
     this.dimmed = false,
     this.highlight,
+    this.style,
   });
 
   /// Carte donnée par son code (« As », « Td »).
   PlayingCardView.code(String code, {super.key, this.width = 48})
     : card = Card.parse(code),
       dimmed = false,
-      highlight = null;
+      highlight = null,
+      style = null;
 
   /// Carte, ou `null` pour le dos.
   final Card? card;
@@ -33,6 +37,9 @@ class PlayingCardView extends StatelessWidget {
   /// Liseré coloré.
   final Color? highlight;
 
+  /// Apparence du joueur à qui est la carte, pour son dos.
+  final PlayerStyle? style;
+
   @override
   Widget build(BuildContext context) => Semantics(
     label: card?.labelFr ?? 'Carte cachée',
@@ -41,7 +48,15 @@ class PlayingCardView extends StatelessWidget {
       width: width,
       height: width / cardAspectRatio,
       child: CustomPaint(
-        painter: CardPainter(card: card, dimmed: dimmed, highlight: highlight),
+        painter: CardPainter(
+          card: card,
+          dimmed: dimmed,
+          highlight: highlight,
+          back: switch (style) {
+            final style? when card == null => PixelSprite.back(style),
+            _ => null,
+          },
+        ),
       ),
     ),
   );

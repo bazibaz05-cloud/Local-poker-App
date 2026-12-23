@@ -6,6 +6,7 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../../../app/textes.dart';
 import '../../../network/network.dart';
+import '../../style/style_view.dart';
 import '../bet_sizing.dart';
 import '../cards/suit_shapes.dart';
 import 'design_model.dart';
@@ -192,13 +193,15 @@ class FlatCard extends StatelessWidget {
        shadow = false,
        back = null;
 
-  /// Dos, dessiné par [back].
-  const FlatCard.back({
+  /// Dos, dessiné par [back], ou celui de [style] s'il est donné.
+  FlatCard.back({
     required this.width,
     required this.radius,
-    required Widget this.back,
+    required Widget back,
+    PlayerStyle? style,
     super.key,
-  }) : card = null,
+  }) : back = style == null ? back : StyledBack(style),
+       card = null,
        fourColors = false,
        edge = null,
        highlight = null,

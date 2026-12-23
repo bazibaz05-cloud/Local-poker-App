@@ -8,6 +8,7 @@ import '../client/poker_client.dart';
 import '../client/wire_socket.dart';
 import '../protocol/error_code.dart';
 import '../protocol/game_payloads.dart';
+import '../protocol/player_style.dart';
 import '../protocol/session_payloads.dart';
 import '../protocol/table_event.dart';
 import '../util/clock.dart';
@@ -98,6 +99,7 @@ final class BotClient {
     this.lookChance = 0.5,
     this.showChance = 0.25,
     this.friend,
+    PlayerStyle? style,
     this.freezeDuration = const Duration(seconds: 15),
     WireConnector connector = connectWebSocket,
   }) : _clock = clock,
@@ -105,7 +107,7 @@ final class BotClient {
          clock: clock,
          timings: timings,
          connector: connector,
-       );
+       )..style = style;
 
   /// Pseudo du bot.
   final String name;

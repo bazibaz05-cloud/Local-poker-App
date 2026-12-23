@@ -100,13 +100,6 @@ enum DesignOption {
     ['Rouge', 'Bleu', 'Vert', 'Prune'],
   ),
 
-  /// Dos des cartes du saloon.
-  cardBack(
-    {TableDesign.realiste},
-    Textes.optionCardBack,
-    ['Pétrole', 'Corail', 'Violet', 'Encre'],
-  ),
-
   /// Heure et saison derrière la fenêtre.
   mood({TableDesign.realiste}, Textes.optionMood, ['Hiver', 'Jour', 'Nuit']),
 

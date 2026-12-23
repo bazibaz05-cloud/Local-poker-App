@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:poker_engine/poker_engine.dart';
 
+import '../../../../network/protocol/player_style.dart';
 import 'raster.dart';
 
 /// Ambiance de la salle.
@@ -63,13 +64,10 @@ enum Creature {
 }
 
 /// Réglages de la salle.
-typedef RoomLook = ({int felt, int back, Mood mood, bool calm});
+typedef RoomLook = ({int felt, Mood mood, bool calm});
 
 /// Couleurs du tapis : rouge, bleu, vert, prune.
 const feltColors = [0xA5303C, 0x2B6A8C, 0x2F7A4D, 0x74407C];
-
-/// Couleurs du dos des cartes : pétrole, corail, violet, encre.
-const backColors = [0x1F6F78, 0xD9503F, 0x6A4AA0, 0x39404F];
 
 /// Point de la scène.
 typedef Spot = ({int x, int y});
@@ -380,8 +378,8 @@ final class RoomPlan {
 
 /// Pose et jetons d'un joueur.
 final class Pose {
-  /// Visage et habits (0 à 6), stable toute la partie.
-  int look = 0;
+  /// Personnage, dos de ses cartes et ses jetons.
+  PlayerStyle style = const PlayerStyle();
 
   /// Nom écrit sur l'étiquette.
   String name = '';

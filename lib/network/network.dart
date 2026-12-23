@@ -25,6 +25,7 @@ export 'protocol/ids.dart';
 export 'protocol/join_info.dart';
 export 'protocol/message.dart';
 export 'protocol/message_type.dart';
+export 'protocol/player_style.dart';
 export 'protocol/session_payloads.dart';
 export 'protocol/table_event.dart';
 export 'server/host_timings.dart';

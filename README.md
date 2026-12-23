@@ -263,6 +263,17 @@ autres designs. À la création de la table, l'hôte peut interdire les designs 
 light à tout le monde ; ceux qui les avaient choisis passent en Minimaliste. Ces deux points
 demandent la même version de l'appli sur tous les téléphones.
 
+### Mon personnage
+
+Accueil, salon ou réglages > « Mon personnage ». Chaque joueur compose, en pixel art, son
+personnage (peau, coiffure, barbe, chapeau, accessoire, tenue et couleurs), le dos de ses cartes et
+le motif de ses jetons. Toute la table les voit, et on peut en changer pendant la partie. La couleur
+d'un jeton indique toujours sa valeur : seuls son motif et ses marques changent.
+
+Les visages apparaissent dans le salon et dans les designs Classique, Console de poche, Débutant
+light et Réaliste ; les dos de cartes dans tous ; les jetons dans Classique et Réaliste. Sans choix,
+rien ne change. Un hôte resté à une version plus ancienne ne transmet pas les apparences.
+
 ### Réglages
 
 Sons et volume (avec un bouton d'essai), vibrations, « Animations réduites », « Tous les sons sur

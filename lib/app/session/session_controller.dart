@@ -205,6 +205,10 @@ final class SessionController extends Notifier<SessionState> {
     _wifi = ref.read(wifiChannelProvider);
     _hotspot = ref.read(hotspotChannelProvider);
     ref.onDispose(() => unawaited(_teardown(_current)));
+    ref.listen(
+      settingsProvider.select((s) => s.style),
+      (_, style) => _current.client?.style = style,
+    );
     return SessionState.none;
   }
 
@@ -213,6 +217,11 @@ final class SessionController extends Notifier<SessionState> {
     _current = value;
     super.state = value;
   }
+
+  /// Client qui annonce mon apparence.
+  PokerClient _newClient({WireConnector connector = connectWebSocket}) =>
+      PokerClient(connector: connector)
+        ..style = ref.read(settingsProvider).style;
 
   LocalStore get _store => ref.read(localStoreProvider);
 
@@ -237,7 +246,7 @@ final class SessionController extends Notifier<SessionState> {
       state = SessionState(role: SessionRole.host, host: host);
       return;
     }
-    final client = PokerClient();
+    final client = _newClient();
     state = SessionState(role: SessionRole.host, host: host, client: client);
     try {
       final ack = await client.join(host.loopbackTarget, pseudo);
@@ -362,7 +371,7 @@ final class SessionController extends Notifier<SessionState> {
   }
 
   Future<void> _joinTarget(JoinAttempt attempt) async {
-    final client = PokerClient();
+    final client = _newClient();
     state = SessionState(
       role: SessionRole.player,
       client: client,
@@ -379,7 +388,7 @@ final class SessionController extends Notifier<SessionState> {
   Future<void> resumeSaved(SavedSession saved) async {
     await end(forgetSaved: false);
     await _wifi.bindToCurrentWifi();
-    final client = PokerClient();
+    final client = _newClient();
     state = SessionState(role: SessionRole.player, client: client);
     _watchForResume(client);
     try {
@@ -403,7 +412,7 @@ final class SessionController extends Notifier<SessionState> {
       offline: true,
     );
     final connector = host.server.connectInMemory;
-    final client = PokerClient(connector: connector);
+    final client = _newClient(connector: connector);
     final random = Random();
     final strategies = BotStrategy.all.values.toList();
     final names = [..._botNames]..shuffle(random);
@@ -419,6 +428,7 @@ final class SessionController extends Notifier<SessionState> {
           actionTimeout: host.host.config.actionTimeout,
           thinkTime: const Duration(milliseconds: 2500),
           friend: pseudo,
+          style: PlayerStyle.random(random),
           connector: connector,
         ),
     ];
@@ -609,6 +619,7 @@ final class HostView {
     required this.paused,
     this.looking = const {},
     this.gestures = const {},
+    this.styles = const {},
   });
 
   /// Numéro de la photographie.
@@ -634,6 +645,9 @@ final class HostView {
 
   /// Dernier geste de chaque siège.
   final Map<int, SeatGesture> gestures;
+
+  /// Apparence choisie par chaque joueur, par identifiant.
+  final Map<String, PlayerStyle> styles;
 
   /// Phase de la table.
   TablePhase get phase => lobby.phase;
@@ -663,5 +677,6 @@ final class HostViewController extends Notifier<HostView?> {
     paused: session.host.isPaused,
     looking: session.host.lookingSeats,
     gestures: session.host.gestures,
+    styles: session.host.styles,
   );
 }

@@ -87,6 +87,39 @@ void main() {
     container.read(hostViewProvider),
   );
 
+  test('mon apparence suit mes réglages, et tous la voient', () async {
+    void choose(PlayerStyle? style) => container
+        .read(settingsProvider.notifier)
+        .update((s) => s.copyWith(style: () => style));
+    final crown = const PlayerStyle().withChoice(StylePart.hat, 5);
+    choose(crown);
+    await controller().createTable(
+      config: TableConfig(startingStack: 1000),
+      network: const HostNetwork(ip: '127.0.0.1'),
+      playing: true,
+      pseudo: 'Hôte',
+    );
+    final host = container.read(sessionProvider).host!;
+    final guest = PokerClient()
+      ..style = const PlayerStyle().withChoice(StylePart.chip, 3);
+    addTearDown(guest.close);
+    final me = container.read(sessionProvider).client!.model.playerId;
+    final ack = await guest.join(host.loopbackTarget, 'Invité');
+    await eventually(() => guest.model.styles[me] == crown);
+    await eventually(
+      () =>
+          container.read(clientViewProvider)!.styles[ack.playerId] ==
+          guest.style,
+    );
+    // Changement en cours de partie, puis retour à l'origine.
+    controller().startGame();
+    final bald = const PlayerStyle().withChoice(StylePart.hair, 7);
+    choose(bald);
+    await eventually(() => guest.model.styles[me] == bald);
+    choose(null);
+    await eventually(() => !guest.model.styles.containsKey(me));
+  });
+
   test('l’hôte joue : salon, invité, lancement, table', () async {
     await controller().createTable(
       config: TableConfig(startingStack: 1000),

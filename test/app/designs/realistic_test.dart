@@ -36,7 +36,6 @@ DesignModel _model(TableUi ui, {bool calm = false}) => DesignModel(
 );
 
 Props _props(TableUi ui) => Props(
-  back: backColors.first,
   fourColors: false,
   denominations: [for (final c in ui.config.chipSet.denominations) c.value],
 );
