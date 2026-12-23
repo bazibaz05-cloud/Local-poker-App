@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -9,7 +10,6 @@ import '../../app/session/host_session.dart';
 import '../../app/session/session_controller.dart';
 import '../../app/settings/settings_controller.dart';
 import '../../app/textes.dart';
-import '../../app/widgets/desktop.dart';
 import '../../network/network.dart';
 import '../../platform/local_address.dart';
 import '../../platform/platform_error.dart';
@@ -265,9 +265,9 @@ class _HostNetworkScreenState extends ConsumerState<HostNetworkScreen> {
                   ),
                 ),
             ],
-            if (isDesktop) ...[
+            if (defaultTargetPlatform == TargetPlatform.windows) ...[
               const SizedBox(height: 16),
-              Text(Textes.desktopHostHint, style: theme.textTheme.bodyMedium),
+              Text(Textes.windowsHostHint, style: theme.textTheme.bodyMedium),
             ],
             if (_error case final error?) ...[
               const SizedBox(height: 16),

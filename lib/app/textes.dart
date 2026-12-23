@@ -63,7 +63,7 @@ abstract final class Textes {
   static const noAddress =
       'Aucune adresse Wi-Fi trouvée. Vérifiez que le Wi-Fi est activé et '
       'connecté.';
-  static const desktopHostHint =
+  static const windowsHostHint =
       'Si Windows demande d’autoriser Poker Local sur le réseau, acceptez : '
       'sans cela, les téléphones ne peuvent pas rejoindre la table. Le PC et '
       'les téléphones doivent être sur le même réseau.';
