@@ -61,7 +61,8 @@ static void set_window_size(GtkWindow* window) {
     GdkRectangle area;
     gdk_monitor_get_workarea(monitor, &area);
     width = MIN(width, area.width);
-    height = MIN(height, area.height);
+    // The default size excludes the title bar added by the desktop.
+    height = MIN(height, area.height - 64);
   }
   // Smallest size at which every table design stays usable.
   GdkGeometry geometry = {};
