@@ -45,7 +45,8 @@ jobs:
         run: |
           export PATH=/opt/flutter/bin:$PATH
           mkdir -p -m 700 $XDG_RUNTIME_DIR
-          pulseaudio --start --exit-idle-time=-1
+          # PulseAudio refuse le HOME du runner, qui n'appartient pas à root.
+          HOME=/root pulseaudio --start --exit-idle-time=-1
           pactl load-module module-null-sink
           for test in desktop sounds demo; do
             xvfb-run -a flutter test integration_test/${test}_test.dart -d linux
