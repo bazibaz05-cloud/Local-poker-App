@@ -146,7 +146,9 @@ void main() {
         '0000000000000102',
       );
       expect(
-        _toHex(SecureChannel.nonceFor(ChannelDirection.clientToHost, 1 << 40)),
+        _toHex(
+          SecureChannel.nonceFor(ChannelDirection.clientToHost, 0x10000000000),
+        ),
         '00000001'
         '0000010000000000',
       );
@@ -284,6 +286,13 @@ void main() {
       expect(
         formatVerificationCode(code),
         '${code.substring(0, 4)}-${code.substring(4)}',
+      );
+    });
+
+    test('valeur fixe : la même sur téléphone et dans un navigateur', () {
+      expect(
+        verificationCode(List.generate(32, (i) => i), 'K7Q2MX'),
+        'SCJ9W7Q7',
       );
     });
 

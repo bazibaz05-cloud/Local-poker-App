@@ -16,6 +16,12 @@ abstract final class Textes {
   static const settings = 'Réglages';
   static const demoGame = 'Partie de démonstration';
   static const demoHint = 'Vous contre 5 bots, sur cet appareil';
+  static const browserCreateHint =
+      'Pour créer une table, il faut l’appli (Android, Windows ou Linux). '
+      'Ici, dans le navigateur, vous rejoignez celle d’un ami.';
+  static const browserJoinHint =
+      'Pour rejoindre une table, scannez avec l’appareil photo le QR code '
+      '« Navigateur » affiché sur l’appareil de l’hôte.';
   static const homeTagline = "Texas Hold'em No-Limit entre amis, sans Internet";
 
   // Création
@@ -74,6 +80,19 @@ abstract final class Textes {
   // Salon
   static const lobbyTitle = 'Salon';
   static const scanToJoin = 'Scannez ce QR code pour rejoindre';
+  static const joinWithApp = 'Appli';
+  static const joinWithBrowser = 'Navigateur';
+  static const browserLobbyHint =
+      'iPhone, ou appareil sans l’appli : scannez avec l’appareil photo du '
+      'téléphone. Rien à installer.';
+  static String browserWifiStep(String ssid) =>
+      '1. Rejoindre le Wi-Fi « $ssid »';
+  static const browserPageStep = '2. Ouvrir le jeu';
+  static const browserSameWifi =
+      'Le téléphone doit être sur le même Wi-Fi que cet appareil.';
+  static const browserTypeAddress =
+      'Ou tapez cette adresse dans le navigateur, puis le code de '
+      'vérification :';
   static const manualFallback =
       'Sans QR code : adresse et code de vérification';
   static const address = 'Adresse';
@@ -108,6 +127,7 @@ abstract final class Textes {
   static const scanTitle = 'Scanner';
   static const scanHelp =
       'Visez le QR code affiché sur le téléphone de l’hôte.';
+  static String linkTable(String id) => 'Table $id';
   static const cameraDenied =
       'L’accès à la caméra est refusé. Autorisez-le dans les réglages du '
       'téléphone, ou utilisez la saisie manuelle.';

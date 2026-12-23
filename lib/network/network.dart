@@ -31,6 +31,7 @@ export 'server/host_timings.dart';
 export 'server/host_views.dart';
 export 'server/poker_server.dart';
 export 'server/table_host.dart';
+export 'server/web_page.dart';
 export 'simulation/bot_client.dart';
 export 'simulation/bot_strategy.dart';
 export 'simulation/invariants.dart';

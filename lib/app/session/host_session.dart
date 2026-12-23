@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math';
 
 import 'package:poker_engine/poker_engine.dart';
@@ -45,12 +44,15 @@ final class HostSession {
 
   /// Démarre la table et son serveur.
   ///
-  /// [loopbackOnly] limite l'écoute à ce téléphone (mode démo).
+  /// [offline] : aucun port ouvert, on n'y entre que par
+  /// [PokerServer.connectInMemory] (mode démo). [webPage] : version navigateur
+  /// proposée aux joueurs sans l'appli.
   static Future<HostSession> start({
     required TableConfig config,
     required HostNetwork network,
     HostTimings timings = const HostTimings(),
-    bool loopbackOnly = false,
+    bool offline = false,
+    WebPageLoader? webPage,
     void Function(String message)? onLog,
   }) async {
     final clock = SystemClock();
@@ -62,13 +64,14 @@ final class HostSession {
       onLog: onLog,
     );
     final identity = await X25519KeyPair.generate();
-    final server = PokerServer(host: host, identity: identity, clock: clock);
+    final server = PokerServer(
+      host: host,
+      identity: identity,
+      webPage: webPage,
+      clock: clock,
+    );
     try {
-      final port = await server.start(
-        address: loopbackOnly
-            ? InternetAddress.loopbackIPv4
-            : InternetAddress.anyIPv4,
-      );
+      final port = offline ? 0 : await server.start();
       return HostSession._(host, server, identity, port, network, clock);
     } on Object {
       host.close();
@@ -85,7 +88,7 @@ final class HostSession {
   /// Identité de l'hôte pour cette table.
   final X25519KeyPair identity;
 
-  /// Port réellement ouvert.
+  /// Port réellement ouvert (0 si la table est hors réseau).
   final int port;
 
   /// Réseau d'accueil.
@@ -116,7 +119,7 @@ final class HostSession {
 
   /// Cible pour l'interface de l'hôte-joueur (boucle locale, décision D10).
   HostTarget get loopbackTarget => HostTarget(
-    host: InternetAddress.loopbackIPv4.address,
+    host: '127.0.0.1',
     port: port,
     tableId: host.tableId,
     hostPublicKey: identity.publicKey,

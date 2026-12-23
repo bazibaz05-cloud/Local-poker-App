@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../network/network.dart';
@@ -59,7 +60,7 @@ class HotspotChannel {
   /// [android] remplace la détection de la plateforme (tests).
   HotspotChannel({MethodChannel? channel, bool? android})
     : _channel = channel ?? const MethodChannel('poker_local/hotspot'),
-      _android = android ?? Platform.isAndroid;
+      _android = android ?? (!kIsWeb && Platform.isAndroid);
 
   final MethodChannel _channel;
   final bool _android;

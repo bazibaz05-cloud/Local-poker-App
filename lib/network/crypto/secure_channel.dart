@@ -205,7 +205,7 @@ final class SecureChannel {
   static Uint8List nonceFor(ChannelDirection direction, int seq) {
     final data = ByteData(12)
       ..setUint32(0, direction.id)
-      ..setUint32(4, (seq >> 32) & 0xFFFFFFFF)
+      ..setUint32(4, seq ~/ 0x100000000)
       ..setUint32(8, seq & 0xFFFFFFFF);
     return data.buffer.asUint8List();
   }

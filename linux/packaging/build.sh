@@ -10,5 +10,6 @@ git config --global --add safe.directory /opt/flutter
   git clone --quiet --depth 1 --branch "$version" https://github.com/flutter/flutter.git /opt/flutter
 export PATH=/opt/flutter/bin:$PATH
 flutter pub get
+dart run tool/build_web.dart
 flutter build linux --release
 linux/packaging/appimage.sh

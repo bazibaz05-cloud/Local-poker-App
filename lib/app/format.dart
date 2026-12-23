@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:poker_engine/poker_engine.dart';
 
 /// Espace fine insécable, séparateur des milliers en français.
@@ -21,7 +23,7 @@ String formatBlinds(BlindLevel level) =>
 
 /// Durée au format « 04:12 » (ou « 1:04:12 » au-delà d'une heure).
 String formatClock(int milliseconds) {
-  final total = (milliseconds.clamp(0, 1 << 40) / 1000).ceil();
+  final total = (max(0, milliseconds) / 1000).ceil();
   final h = total ~/ 3600;
   final m = (total % 3600) ~/ 60;
   final s = total % 60;

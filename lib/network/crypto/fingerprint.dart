@@ -15,14 +15,19 @@ const String _crockford = '0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 /// (2⁴⁰ essais en moyenne) pendant la soirée.
 String verificationCode(List<int> hostPublicKey, String tableId) {
   final digest = sha256(concatBytes([hostPublicKey, utf8.encode(tableId)]));
-  // 40 bits = 5 octets = 8 caractères de 5 bits.
-  var bits = 0;
-  for (var i = 0; i < 5; i++) {
-    bits = (bits << 8) | digest[i];
-  }
+  // 40 bits = 5 octets = 8 caractères de 5 bits. Lus au fil de l'eau : dans
+  // un navigateur, les opérations sur les bits s'arrêtent à 32.
   final out = StringBuffer();
-  for (var i = 7; i >= 0; i--) {
-    out.write(_crockford[(bits >> (i * 5)) & 0x1F]);
+  var bits = 0;
+  var count = 0;
+  for (final byte in digest.take(5)) {
+    bits = (bits << 8) | byte;
+    count += 8;
+    while (count >= 5) {
+      count -= 5;
+      out.write(_crockford[(bits >> count) & 0x1F]);
+      bits &= (1 << count) - 1;
+    }
   }
   return out.toString();
 }

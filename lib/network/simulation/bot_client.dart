@@ -5,6 +5,7 @@ import 'package:poker_engine/poker_engine.dart';
 
 import '../client/client_timings.dart';
 import '../client/poker_client.dart';
+import '../client/wire_socket.dart';
 import '../protocol/error_code.dart';
 import '../protocol/game_payloads.dart';
 import '../protocol/session_payloads.dart';
@@ -98,8 +99,13 @@ final class BotClient {
     this.showChance = 0.25,
     this.friend,
     this.freezeDuration = const Duration(seconds: 15),
+    WireConnector connector = connectWebSocket,
   }) : _clock = clock,
-       client = PokerClient(clock: clock, timings: timings);
+       client = PokerClient(
+         clock: clock,
+         timings: timings,
+         connector: connector,
+       );
 
   /// Pseudo du bot.
   final String name;

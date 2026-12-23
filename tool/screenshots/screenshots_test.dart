@@ -132,7 +132,7 @@ void main() {
           security: WifiSecurity.wpa2,
           hotspot: true,
         ),
-        loopbackOnly: true,
+        webPage: (_) async => null,
       ),
     ))!;
     for (final name in ['Léa', 'Malik', 'Zoé']) {

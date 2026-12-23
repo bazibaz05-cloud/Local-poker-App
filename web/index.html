@@ -1,0 +1,38 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <base href="$FLUTTER_BASE_HREF">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="description" content="Texas Hold'em entre amis, en réseau local. Jetons fictifs uniquement.">
+  <meta name="theme-color" content="#062417">
+  <!-- « Sur l'écran d'accueil » : plein écran sur iPhone. -->
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Poker Local">
+  <!-- Les numéros ne sont pas des téléphones. -->
+  <meta name="format-detection" content="telephone=no">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <link rel="icon" type="image/png" href="icon-180.png">
+  <title>Poker Local</title>
+  <style>
+    html, body { margin: 0; height: 100%; background: #062417; }
+    #attente {
+      position: fixed; inset: 0; display: grid; place-content: center;
+      gap: 12px; padding: 24px; text-align: center;
+      color: #f7f7f2; font: 17px/1.4 system-ui, sans-serif;
+    }
+    #attente b { font-size: 28px; }
+    #attente span { color: #b9c9be; }
+  </style>
+</head>
+<body>
+  <div id="attente" role="status">
+    <b>Poker Local</b>
+    <span id="etat">Chargement du jeu…</span>
+    <noscript>Activez JavaScript pour jouer.</noscript>
+  </div>
+  <script src="flutter_bootstrap.js" async></script>
+</body>
+</html>

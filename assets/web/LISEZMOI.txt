@@ -1,0 +1,2 @@
+Version navigateur de l'appli, servie par l'appareil hôte aux joueurs sans l'appli.
+Les fichiers .gz sont fabriqués par « dart run tool/build_web.dart » (non versionnés).

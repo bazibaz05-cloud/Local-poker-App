@@ -165,59 +165,10 @@ class HostLobbyView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final info = session.joinInfo;
-    final network = session.network;
     return ListView(
       padding: const EdgeInsets.all(16),
       children: [
-        Text(
-          Textes.scanToJoin,
-          textAlign: TextAlign.center,
-          style: theme.textTheme.titleMedium,
-        ),
-        const SizedBox(height: 12),
-        Center(
-          child: Semantics(
-            label: 'QR code de la table',
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: QrImageView(
-                data: info.encode(),
-                size: 232,
-                backgroundColor: Colors.white,
-                errorCorrectionLevel: QrErrorCorrectLevel.M,
-              ),
-            ),
-          ),
-        ),
-        if (network.ssid case final ssid?) ...[
-          const SizedBox(height: 12),
-          Text(
-            '${Textes.wifiInQr} : $ssid'
-            '${network.password == null ? '' : '\nMot de passe : ${network.password}'}',
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium,
-          ),
-        ],
-        const SizedBox(height: 8),
-        ExpansionTile(
-          title: const Text(Textes.manualFallback),
-          children: [
-            _InfoRow(label: Textes.address, value: info.ip),
-            _InfoRow(label: Textes.port, value: '${info.port}'),
-            _InfoRow(
-              label: Textes.verificationCode,
-              value: session.verificationText,
-              large: true,
-            ),
-            const SizedBox(height: 8),
-          ],
-        ),
+        _Invitation(session: session),
         const Divider(),
         LobbyPlayerList(lobby: lobby, myId: myId, onKick: onKick),
         const Divider(),
@@ -242,6 +193,173 @@ class HostLobbyView extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Comment entrer à la table : avec l'appli, ou avec un simple navigateur si
+/// cette appli embarque la version navigateur.
+class _Invitation extends StatefulWidget {
+  const _Invitation({required this.session});
+
+  final HostSession session;
+
+  @override
+  State<_Invitation> createState() => _InvitationState();
+}
+
+class _InvitationState extends State<_Invitation> {
+  bool _browser = false;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      if (widget.session.server.webPage != null) ...[
+        Center(
+          child: SegmentedButton<bool>(
+            segments: const [
+              ButtonSegment(
+                value: false,
+                icon: Icon(Icons.phone_android),
+                label: Text(Textes.joinWithApp),
+              ),
+              ButtonSegment(
+                value: true,
+                icon: Icon(Icons.language),
+                label: Text(Textes.joinWithBrowser),
+              ),
+            ],
+            selected: {_browser},
+            onSelectionChanged: (s) => setState(() => _browser = s.single),
+          ),
+        ),
+        const SizedBox(height: 16),
+      ],
+      ...(_browser ? _withBrowser(context) : _withApp(context)),
+    ],
+  );
+
+  List<Widget> _withApp(BuildContext context) {
+    final theme = Theme.of(context);
+    final session = widget.session;
+    final info = session.joinInfo;
+    final network = session.network;
+    return [
+      Text(
+        Textes.scanToJoin,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleMedium,
+      ),
+      const SizedBox(height: 12),
+      _QrCode(data: info.encode(), label: 'QR code de la table'),
+      if (network.ssid case final ssid?) ...[
+        const SizedBox(height: 12),
+        Text(
+          '${Textes.wifiInQr} : $ssid'
+          '${network.password == null ? '' : '\nMot de passe : ${network.password}'}',
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodyMedium,
+        ),
+      ],
+      const SizedBox(height: 8),
+      ExpansionTile(
+        title: const Text(Textes.manualFallback),
+        children: [
+          _InfoRow(label: Textes.address, value: info.ip),
+          _InfoRow(label: Textes.port, value: '${info.port}'),
+          _InfoRow(
+            label: Textes.verificationCode,
+            value: session.verificationText,
+            large: true,
+          ),
+          const SizedBox(height: 8),
+        ],
+      ),
+    ];
+  }
+
+  List<Widget> _withBrowser(BuildContext context) {
+    final theme = Theme.of(context);
+    final info = widget.session.joinInfo;
+    final wifi = info.wifiQrText;
+    return [
+      Text(
+        Textes.browserLobbyHint,
+        textAlign: TextAlign.center,
+        style: theme.textTheme.titleMedium,
+      ),
+      const SizedBox(height: 12),
+      if (wifi == null)
+        const Text(
+          Textes.browserSameWifi,
+          textAlign: TextAlign.center,
+          style: TextStyle(color: AppColors.textMuted),
+        )
+      else ...[
+        Text(
+          Textes.browserWifiStep(info.ssid!),
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium,
+        ),
+        const SizedBox(height: 8),
+        _QrCode(data: wifi, label: 'QR code du Wi-Fi', size: 180),
+        if (info.password case final password?) ...[
+          const SizedBox(height: 8),
+          Text('Mot de passe : $password', textAlign: TextAlign.center),
+        ],
+        // De la place entre les deux : l'appareil photo n'en voit qu'un.
+        const SizedBox(height: 40),
+        Text(
+          Textes.browserPageStep,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.titleMedium,
+        ),
+      ],
+      const SizedBox(height: 8),
+      _QrCode(data: '${info.webUri}', label: 'QR code du jeu'),
+      const SizedBox(height: 12),
+      const Text(
+        Textes.browserTypeAddress,
+        textAlign: TextAlign.center,
+        style: TextStyle(color: AppColors.textMuted),
+      ),
+      const SizedBox(height: 4),
+      _InfoRow(label: Textes.address, value: 'http://${info.ip}:${info.port}'),
+      _InfoRow(
+        label: Textes.verificationCode,
+        value: widget.session.verificationText,
+        large: true,
+      ),
+      const SizedBox(height: 8),
+    ];
+  }
+}
+
+class _QrCode extends StatelessWidget {
+  const _QrCode({required this.data, required this.label, this.size = 232});
+
+  final String data;
+  final String label;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Semantics(
+      label: label,
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: QrImageView(
+          data: data,
+          size: size,
+          backgroundColor: Colors.white,
+          errorCorrectionLevel: QrErrorCorrectLevel.M,
+        ),
+      ),
+    ),
+  );
 }
 
 class _InfoRow extends StatelessWidget {

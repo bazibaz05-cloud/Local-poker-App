@@ -9,6 +9,7 @@ import '../../app/session/session_controller.dart';
 import '../../app/settings/settings_controller.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
+import '../../app/web/browser_link.dart';
 import '../../app/widgets/desktop.dart';
 import '../../network/network.dart';
 import '../table/cards/playing_card.dart';
@@ -16,9 +17,9 @@ import '../table/cards/playing_card.dart';
 /// Accueil : créer, rejoindre, reprendre, réglages (et démo en debug).
 class HomeScreen extends ConsumerWidget {
   /// Crée l'écran.
-  const HomeScreen({super.key, this.showDemo = kDebugMode});
+  const HomeScreen({super.key, this.showDemo = kDebugMode || kIsWeb});
 
-  /// Affiche « Partie de démonstration » (versions de debug).
+  /// Affiche « Partie de démonstration » (versions de debug et navigateur).
   final bool showDemo;
 
   @override
@@ -58,21 +59,39 @@ class HomeScreen extends ConsumerWidget {
                   ),
                   const SizedBox(height: 14),
                 ],
-                FilledButton.icon(
-                  icon: const Icon(Icons.add_circle_outline),
-                  label: const Text(Textes.createTable),
-                  onPressed: () => Navigator.pushNamed(context, Routes.create),
-                ),
-                const SizedBox(height: 14),
-                FilledButton.tonalIcon(
-                  icon: Icon(isDesktop ? Icons.login : Icons.qr_code_scanner),
-                  label: const Text(Textes.joinTable),
-                  style: FilledButton.styleFrom(
-                    minimumSize: const Size(64, minActionButtonHeight),
+                // Un navigateur ne peut pas accueillir de joueurs.
+                if (!kIsWeb) ...[
+                  FilledButton.icon(
+                    icon: const Icon(Icons.add_circle_outline),
+                    label: const Text(Textes.createTable),
+                    onPressed: () =>
+                        Navigator.pushNamed(context, Routes.create),
                   ),
-                  onPressed: () => Navigator.pushNamed(context, Routes.join),
-                ),
-                const SizedBox(height: 14),
+                  const SizedBox(height: 14),
+                ],
+                if (!kIsWeb || servedByHost) ...[
+                  FilledButton.tonalIcon(
+                    icon: Icon(
+                      isDesktop || kIsWeb ? Icons.login : Icons.qr_code_scanner,
+                    ),
+                    label: const Text(Textes.joinTable),
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(64, minActionButtonHeight),
+                    ),
+                    onPressed: () => Navigator.pushNamed(context, Routes.join),
+                  ),
+                  const SizedBox(height: 14),
+                ],
+                if (kIsWeb) ...[
+                  Text(
+                    servedByHost
+                        ? Textes.browserCreateHint
+                        : Textes.browserJoinHint,
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: AppColors.textMuted),
+                  ),
+                  const SizedBox(height: 14),
+                ],
                 OutlinedButton.icon(
                   icon: const Icon(Icons.style),
                   label: const Text(Textes.designTitle),

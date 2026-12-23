@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -34,8 +33,8 @@ ManualJoinCheck checkManualJoin({
   required String port,
   required String code,
 }) {
-  final address = InternetAddress.tryParse(ip.trim());
-  if (address == null || address.type != InternetAddressType.IPv4) {
+  final address = ip.trim();
+  if (!isValidIPv4(address)) {
     return (target: null, error: Textes.invalidIp);
   }
   final p = int.tryParse(port.trim());
@@ -45,11 +44,7 @@ ManualJoinCheck checkManualJoin({
   final normalized = normalizeVerificationCode(code);
   if (normalized.length != 8) return (target: null, error: Textes.invalidCode);
   return (
-    target: HostTarget(
-      host: address.address,
-      port: p,
-      verificationCode: normalized,
-    ),
+    target: HostTarget(host: address, port: p, verificationCode: normalized),
     error: null,
   );
 }

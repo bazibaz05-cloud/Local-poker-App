@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import '../network/network.dart';
@@ -17,8 +18,8 @@ class WifiChannel {
   /// [android] et [ios] remplacent la détection de la plateforme (tests).
   WifiChannel({MethodChannel? channel, bool? android, bool? ios})
     : _channel = channel ?? const MethodChannel('poker_local/wifi'),
-      _android = android ?? Platform.isAndroid,
-      _ios = ios ?? Platform.isIOS;
+      _android = android ?? (!kIsWeb && Platform.isAndroid),
+      _ios = ios ?? (!kIsWeb && Platform.isIOS);
 
   final MethodChannel _channel;
   final bool _android;

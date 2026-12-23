@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../features/connection/session_screen.dart';
@@ -9,6 +10,7 @@ import '../features/lobby/join_screen.dart';
 import '../features/lobby/manual_join_screen.dart';
 import '../features/lobby/scan_screen.dart';
 import 'settings/settings_screen.dart';
+import 'web/browser_link.dart';
 import 'widgets/desktop.dart';
 
 /// Routes nommées (Navigator, sans paquet de routage).
@@ -40,6 +42,17 @@ abstract final class Routes {
   /// Choix du design de la table.
   static const design = '/design';
 
+  /// Dans un navigateur : la table du lien, sinon l'adresse de la page est
+  /// celle de l'hôte et il ne manque que le code.
+  static Widget _browserJoin() {
+    if (browserJoinInfo case final info?) return LinkJoinScreen(info: info);
+    return ManualJoinScreen(
+      initial: servedByHost
+          ? ManualJoinArgs(ip: Uri.base.host, port: Uri.base.port)
+          : null,
+    );
+  }
+
   /// Construit la page d'une route.
   static Route<Object?>? onGenerateRoute(RouteSettings settings) {
     final Widget page = switch (settings.name) {
@@ -48,6 +61,7 @@ abstract final class Routes {
       hostNetwork => DesktopColumn(
         child: HostNetworkScreen(draft: settings.arguments! as TableDraft),
       ),
+      join when kIsWeb => DesktopColumn(child: _browserJoin()),
       // Un ordinateur ne scanne pas de QR code : saisie directe.
       join when isDesktop => const DesktopColumn(child: ManualJoinScreen()),
       join => const JoinScreen(),

@@ -41,6 +41,54 @@ void main() {
       }
     });
 
+    test('version navigateur : fichiers servis, rien d’autre', () async {
+      final asked = <String>[];
+      final server = PokerServer(
+        host: table.host,
+        identity: table.identity,
+        webPage: (path) async {
+          asked.add(path);
+          return switch (path) {
+            'index.html' => WebPageFile(utf8.encode('<p>Poker</p>')),
+            'main.dart.js' => WebPageFile(
+              gzip.encode(utf8.encode('jeu()')),
+              gzipped: true,
+            ),
+            _ => null,
+          };
+        },
+      );
+      addTearDown(server.stop);
+      final port = await server.start(
+        address: InternetAddress.loopbackIPv4,
+        port: 0,
+      );
+      final http = HttpClient();
+      addTearDown(http.close);
+      Future<(int, String, String?)> get(String path) async {
+        final request = await http.openUrl(
+          'GET',
+          Uri.parse('http://127.0.0.1:$port$path'),
+        );
+        final response = await request.close();
+        return (
+          response.statusCode,
+          await utf8.decodeStream(response),
+          response.headers.contentType?.mimeType,
+        );
+      }
+
+      expect(await get('/'), (200, '<p>Poker</p>', 'text/html'));
+      // Décompressé par le client, comme par un navigateur.
+      expect(await get('/main.dart.js'), (200, 'jeu()', 'text/javascript'));
+      expect((await get('/autre.txt')).$1, 404);
+      expect((await get(webSocketPath)).$1, 404);
+      asked.clear();
+      expect((await get('/assets/x%2F..%2F..%2Fsecret')).$1, 404);
+      expect((await get('/assets/x%5C..%5Csecret')).$1, 404);
+      expect(asked, isEmpty);
+    });
+
     test('port occupé : repli sur le suivant, sinon échec clair', () async {
       final occupant = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
       addTearDown(occupant.close);

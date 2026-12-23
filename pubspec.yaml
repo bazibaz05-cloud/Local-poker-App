@@ -22,6 +22,10 @@ dependencies:
   audioplayers: ^6.8.1
   shared_preferences: ^2.5.6
   material_ui: ^1.14.0
+  # Version navigateur : adresse de la page, sons, écran allumé.
+  flutter_web_plugins:
+    sdk: flutter
+  web: ^1.1.1
 
 dev_dependencies:
   flutter_test:
@@ -37,6 +41,8 @@ flutter:
     - assets/sounds/
     # Sons du design réaliste, faits par tool/sounds/render.mjs.
     - assets/sounds/saloon/
+    # Version navigateur servie par l'hôte, faite par tool/build_web.dart.
+    - assets/web/
     # Licences des polices (SIL Open Font License 1.1).
     - assets/fonts/OFL.txt
   # Polices des designs de la table.
