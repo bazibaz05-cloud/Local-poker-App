@@ -36,8 +36,10 @@ final class PixelSprite {
           end++;
         }
         if (c != 0) {
-          final (a, b) = (x.toDouble(), end.toDouble());
-          final (t, u) = (y.toDouble(), y + 1.0);
+          // Un léger débord évite des trous entre les rectangles d'une image
+          // penchée.
+          final (a, b) = (x - 0.04, end + 0.04);
+          final (t, u) = (y - 0.04, y + 1.04);
           points.addAll([a, t, b, t, b, u, a, t, b, u, a, u]);
           // Rouge et bleu échangés : l'image est rangée en RGBA.
           final argb =
