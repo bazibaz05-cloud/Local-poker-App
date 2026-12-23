@@ -25,6 +25,7 @@ final class ClientView {
     this.looking = const {},
     this.gestures = const {},
     this.signals = false,
+    this.rebuys = false,
   });
 
   /// Vue tirée de l'état actuel de [client].
@@ -49,6 +50,7 @@ final class ClientView {
       looking: m.looking,
       gestures: m.gestures,
       signals: client.signals,
+      rebuys: client.rebuys,
     );
   }
 
@@ -105,6 +107,9 @@ final class ClientView {
 
   /// L'hôte comprend les regards et les cartes montrées par choix.
   final bool signals;
+
+  /// L'hôte comprend les demandes de nouvelle chance.
+  final bool rebuys;
 
   /// Mon siège, si je suis assis.
   int? get mySeat {

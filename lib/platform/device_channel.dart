@@ -24,7 +24,7 @@ enum RingerMode {
   };
 }
 
-/// Canal `poker_local/device` : écran allumé et mode de sonnerie.
+/// Canal `poker_local/device` : écran allumé, vibration et mode de sonnerie.
 class DeviceChannel {
   /// Crée le canal.
   DeviceChannel({MethodChannel? channel})
@@ -59,6 +59,21 @@ class DeviceChannel {
       // Plateforme sans code natif (tests, ordinateur).
     }
   }
+
+  /// Fait vibrer le téléphone deux fois : c'est à moi de jouer.
+  Future<void> vibrate() async {
+    if (kIsWeb) return vibratePage(turnPattern);
+    try {
+      await _channel.invokeMethod<void>('vibrate', turnPattern);
+    } on PlatformException {
+      // Pas de vibreur.
+    } on MissingPluginException {
+      // iPhone et ordinateur : la table a déjà son retour tactile.
+    }
+  }
+
+  /// Vibration, pause, vibration (ms).
+  static const turnPattern = [180, 90, 180];
 
   /// Mode de sonnerie actuel (toujours « normal » hors Android : sur iOS, la
   /// catégorie audio « ambient » respecte déjà le bouton silencieux).

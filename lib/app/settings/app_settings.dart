@@ -1,3 +1,4 @@
+import '../sound/sound_kind.dart';
 import 'table_design.dart';
 
 /// Réglages de l'appli, persistés sur le téléphone.
@@ -17,6 +18,7 @@ final class AppSettings {
     this.lastPassword = '',
     this.design = TableDesign.classique,
     this.designChoices = const DesignChoices(),
+    this.mutedSounds = const {},
   });
 
   /// Lit les réglages enregistrés (les valeurs absentes ou invalides
@@ -44,6 +46,11 @@ final class AppSettings {
         orElse: () => d.design,
       ),
       designChoices: DesignChoices.fromJson(json['designChoices']),
+      mutedSounds: {
+        if (json['mutedSounds'] case final List<Object?> names)
+          for (final kind in SoundKind.values)
+            if (names.contains(kind.name)) kind,
+      },
     );
   }
 
@@ -80,6 +87,9 @@ final class AppSettings {
   /// Réglages propres aux designs (couleurs, tapis…).
   final DesignChoices designChoices;
 
+  /// Familles de sons coupées.
+  final Set<SoundKind> mutedSounds;
+
   /// Copie modifiée.
   AppSettings copyWith({
     bool? soundOn,
@@ -93,6 +103,7 @@ final class AppSettings {
     String? lastPassword,
     TableDesign? design,
     DesignChoices? designChoices,
+    Set<SoundKind>? mutedSounds,
   }) => AppSettings(
     soundOn: soundOn ?? this.soundOn,
     volume: volume ?? this.volume,
@@ -105,6 +116,7 @@ final class AppSettings {
     lastPassword: lastPassword ?? this.lastPassword,
     design: design ?? this.design,
     designChoices: designChoices ?? this.designChoices,
+    mutedSounds: mutedSounds ?? this.mutedSounds,
   );
 
   /// Représentation JSON.
@@ -120,6 +132,7 @@ final class AppSettings {
     'lastPassword': lastPassword,
     'design': design.name,
     'designChoices': designChoices.toJson(),
+    'mutedSounds': [for (final kind in mutedSounds) kind.name],
   };
 
   @override
@@ -135,7 +148,9 @@ final class AppSettings {
       other.lastSsid == lastSsid &&
       other.lastPassword == lastPassword &&
       other.design == design &&
-      other.designChoices == designChoices;
+      other.designChoices == designChoices &&
+      other.mutedSounds.length == mutedSounds.length &&
+      other.mutedSounds.containsAll(mutedSounds);
 
   @override
   int get hashCode => Object.hash(
@@ -150,5 +165,6 @@ final class AppSettings {
     lastPassword,
     design,
     designChoices,
+    Object.hashAllUnordered(mutedSounds),
   );
 }

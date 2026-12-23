@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../features/table/designs/realistic/room_sound.dart';
 import '../settings/settings_controller.dart';
 import 'browser_audio.dart';
+import 'sound_kind.dart';
 import 'sound_service.dart';
 
 /// Lecteur des sons du design réaliste, tenu à jour par les réglages.
@@ -20,12 +21,12 @@ abstract interface class SaloonPlayer implements RoomAudio {
 
 /// Sons du design réaliste, avec les lecteurs du téléphone.
 final class SaloonAudio implements SaloonPlayer {
-  /// Crée le lecteur ; [volume] lit le volume au moment de jouer (`null` :
-  /// son coupé).
+  /// Crée le lecteur ; [volume] lit le volume d'une famille de sons au
+  /// moment de jouer (`null` : son coupé).
   SaloonAudio(this.volume);
 
   /// Volume réglé, ou `null` si le son est coupé.
-  final double? Function() volume;
+  final double? Function(SoundKind kind) volume;
 
   /// Quelques lecteurs réutilisés à tour de rôle pour les bruits.
   static const _voices = 5;
@@ -63,7 +64,7 @@ final class SaloonAudio implements SaloonPlayer {
 
   @override
   void play(RoomSound sound, {double volume = 1}) {
-    final level = this.volume();
+    final level = this.volume(sound.kind);
     if (level == null || _disposed || volume <= 0) return;
     if (_players.length < _voices) _players.add(_player());
     final player = _players[_next++ % _players.length];
@@ -96,7 +97,7 @@ final class SaloonAudio implements SaloonPlayer {
     _queue = _queue.then(
       (_) => _safely(() async {
         if (_disposed) return;
-        final level = volume();
+        final level = music == null ? null : volume(music.kind);
         if (music != _music) return;
         final player = _musicPlayer ??= _player();
         if (music == _playing && level != null) {
@@ -139,7 +140,7 @@ final class BrowserSaloonAudio implements SaloonPlayer {
   BrowserSaloonAudio(this.volume);
 
   /// Volume réglé, ou `null` si le son est coupé.
-  final double? Function() volume;
+  final double? Function(SoundKind kind) volume;
 
   RoomMusic? _music;
   double _speed = 1;
@@ -151,7 +152,7 @@ final class BrowserSaloonAudio implements SaloonPlayer {
 
   @override
   void play(RoomSound sound, {double volume = 1}) {
-    final level = this.volume();
+    final level = this.volume(sound.kind);
     if (level == null || _disposed || volume <= 0) return;
     unawaited(
       _open('sounds/${sound.file}', (level * volume).clamp(0, 1), false, 1),
@@ -170,8 +171,8 @@ final class BrowserSaloonAudio implements SaloonPlayer {
     final start = ++_start;
     _playing?.stop();
     _playing = null;
-    final level = volume();
     final music = _music;
+    final level = music == null ? null : volume(music.kind);
     if (music == null || level == null) return;
     final sound = await _open(
       'sounds/${music.file}',
@@ -209,7 +210,8 @@ final class BrowserSaloonAudio implements SaloonPlayer {
 
   @override
   void refresh() {
-    final level = volume();
+    final music = _music;
+    final level = music == null ? null : volume(music.kind);
     final playing = _playing;
     if (level != null && playing != null) {
       playing.volume = level * SaloonAudio._musicLevel;
@@ -228,8 +230,11 @@ final class BrowserSaloonAudio implements SaloonPlayer {
 
 /// Lecteur des sons du design réaliste.
 final saloonAudioProvider = Provider.autoDispose<RoomAudio>((ref) {
-  double? volume() =>
-      effectiveVolume(ref.read(settingsProvider), ref.read(ringerModeProvider));
+  double? volume(SoundKind kind) => effectiveVolume(
+    ref.read(settingsProvider),
+    ref.read(ringerModeProvider),
+    kind,
+  );
   final SaloonPlayer audio = kIsWeb
       ? BrowserSaloonAudio(volume)
       : SaloonAudio(volume);
@@ -237,7 +242,8 @@ final saloonAudioProvider = Provider.autoDispose<RoomAudio>((ref) {
     ..listen(settingsProvider, (before, after) {
       if (before?.soundOn != after.soundOn ||
           before?.volume != after.volume ||
-          before?.muteWithRinger != after.muteWithRinger) {
+          before?.muteWithRinger != after.muteWithRinger ||
+          !setEquals(before?.mutedSounds, after.mutedSounds)) {
         audio.refresh();
       }
     })

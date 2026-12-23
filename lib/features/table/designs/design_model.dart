@@ -357,6 +357,7 @@ final class DesignModel {
     final turn = table.turn;
     if (table.isOver) return Textes.gameOver;
     if (ui.connection != ConnectionStatus.connected) return Textes.reconnecting;
+    if (ui.rebuyAsked) return Textes.rebuyAsked;
     if (ended) return Textes.nextHandSoon;
     if (turn != null && table.phase == WirePhase.betting) {
       if (turn.seat == ui.mySeat) return '';
@@ -380,8 +381,10 @@ final class DesignModel {
     final r = request;
     if (r == null) {
       return [
-        if ((me?.absent ?? false) && !table.isOver)
+        if ((me?.absent ?? false) && !table.isOver && !ui.canAskRebuy)
           DesignButton(Textes.imBack, ButtonRole.primary, commands.sitBack),
+        if (ui.canAskRebuy)
+          DesignButton(Textes.askRebuy, ButtonRole.primary, commands.askRebuy),
       ];
     }
     final o = r.options;

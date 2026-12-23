@@ -342,7 +342,7 @@ class _Table extends StatelessWidget {
                   children: [
                     if (hole != null)
                       Opacity(
-                        opacity: model.out && !model.myCardsShown ? 0.5 : 1,
+                        opacity: model.out && !model.raised ? 0.5 : 1,
                         child: Row(
                           children: [
                             for (final c in hole)
@@ -654,6 +654,8 @@ class _Info extends StatelessWidget {
     );
     final head = result != null
         ? message(result.title, result.detail)
+        : model.me?.status == SeatStatus.eliminated
+        ? message(Textes.eliminated, Textes.youAreOut)
         : c == null
         ? message(
             model.ui.spectator ? Textes.spectator : 'En attente',

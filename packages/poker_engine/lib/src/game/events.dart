@@ -285,7 +285,7 @@ final class HandEnded extends GameEvent {
   final bool wentToShowdown;
 }
 
-/// Un joueur n'a plus de jetons.
+/// Un joueur n'a plus de jetons, ou l'hôte l'a exclu.
 final class PlayerEliminated extends GameEvent {
   /// Crée l'événement.
   const PlayerEliminated({
@@ -303,6 +303,37 @@ final class PlayerEliminated extends GameEvent {
   /// Place finale (2 = deuxième…). Deux joueurs éliminés sur la même main
   /// avec le même tapis de départ partagent la même place.
   final int place;
+}
+
+/// Les jetons d'un joueur exclu sont partagés entre les autres.
+final class ChipsShared extends GameEvent {
+  /// Crée l'événement.
+  const ChipsShared({required this.seat, required this.shares});
+
+  /// Siège du joueur exclu.
+  final int seat;
+
+  /// Part de chacun.
+  final List<PotShare> shares;
+}
+
+/// Un joueur éliminé revient avec de nouveaux jetons.
+final class PlayerRebought extends GameEvent {
+  /// Crée l'événement.
+  const PlayerRebought({
+    required this.seat,
+    required this.playerId,
+    required this.amount,
+  });
+
+  /// Siège du joueur.
+  final int seat;
+
+  /// Identifiant du joueur.
+  final String playerId;
+
+  /// Jetons reçus.
+  final int amount;
 }
 
 /// Ligne du classement.

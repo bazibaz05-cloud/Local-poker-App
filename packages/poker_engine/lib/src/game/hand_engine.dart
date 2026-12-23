@@ -359,7 +359,9 @@ final class HandEngine {
 
   /// Temps écoulé pour le joueur [seat] : parole si c'est possible, sinon il
   /// se couche.
-  List<GameEvent> timeout(int seat) {
+  ///
+  /// Avec [fold], il se couche même s'il pouvait parler (joueur exclu).
+  List<GameEvent> timeout(int seat, {bool fold = false}) {
     final legal = legalActionsFor(seat);
     if (legal == null) {
       throw PokerRuleException(
@@ -369,7 +371,9 @@ final class HandEngine {
     }
     return _apply(
       seat,
-      legal.canCheck ? const PlayerAction.check() : const PlayerAction.fold(),
+      legal.canCheck && !fold
+          ? const PlayerAction.check()
+          : const PlayerAction.fold(),
       automatic: true,
     );
   }

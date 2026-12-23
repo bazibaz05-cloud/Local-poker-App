@@ -17,6 +17,8 @@
         android:usesPermissionFlags="neverForLocation" />
     <!-- Scan du QR code (la saisie manuelle reste possible sans caméra). -->
     <uses-permission android:name="android.permission.CAMERA" />
+    <!-- Vibration quand c'est au joueur de jouer. -->
+    <uses-permission android:name="android.permission.VIBRATE" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <uses-feature android:name="android.hardware.wifi" android:required="true" />
 

@@ -63,6 +63,15 @@ enum TableEventType {
   /// Joueur éliminé.
   eliminated('ELIMINATED'),
 
+  /// Les jetons d'un joueur exclu sont partagés entre les autres.
+  chipsShared('CHIPS_SHARED'),
+
+  /// Un joueur éliminé revient avec de nouveaux jetons.
+  rebuy('REBUY'),
+
+  /// L'hôte a refusé une nouvelle chance.
+  rebuyRefused('REBUY_REFUSED'),
+
   /// Fin de la partie.
   gameOver('GAME_OVER'),
 
@@ -128,6 +137,14 @@ final class TableEvent {
     final int s => s,
     _ => null,
   };
+
+  /// Parts d'un pot ou d'un partage (vide pour les autres événements).
+  List<({int seat, int amount})> get shares => [
+    if (data['shares'] case final List<Object?> items)
+      for (final item in items)
+        if (item case {'seat': final int seat, 'amount': final int amount})
+          (seat: seat, amount: amount),
+  ];
 
   /// Représentation JSON.
   JsonMap toJson() => {'t': type.wire, ...data};

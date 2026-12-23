@@ -96,6 +96,11 @@ void playOut(HostHarness h, {bool Function()? stop}) {
       continue;
     }
     final who = h.toAct;
+    // Parti ou exclu : la table joue pour lui.
+    if (h.host.lastTableState!.seatOf(h.ids[who]!)!.absent) {
+      if (!h.clock.runNext()) return;
+      continue;
+    }
     final options = h.links[who]!.lastRequest!.options;
     h.act(
       who,

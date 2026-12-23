@@ -69,6 +69,9 @@ enum MessageType {
   /// Geste d'un joueur, pour toute la table.
   gestured('GESTURED', MessageDirection.toClient),
 
+  /// Le joueur éliminé demande une nouvelle chance à l'hôte.
+  askRebuy('ASK_REBUY', MessageDirection.toHost),
+
   /// Battement de cœur du client.
   ping('PING', MessageDirection.toHost),
 

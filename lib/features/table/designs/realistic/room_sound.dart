@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import '../../../../app/sound/sound_kind.dart';
 import 'scene_state.dart';
 
 /// Bruits de la salle, joués seulement sur ce téléphone. Ceux de la table
@@ -67,6 +68,21 @@ enum RoomSound {
   /// Vitesse à laquelle ce bruit s'efface quand on le répète.
   final double dose;
 
+  /// Famille, pour les réglages.
+  SoundKind get kind => switch (this) {
+    chip || lift || drop || cash => SoundKind.table,
+    wind || cat || cuckoo || glass || click || chandelier => SoundKind.room,
+    gulp ||
+    delirium ||
+    dizzy ||
+    burp ||
+    lighter ||
+    exhale ||
+    clap ||
+    tap ||
+    thump => SoundKind.gestures,
+  };
+
   /// Fichier.
   String get file => 'saloon/$name.wav';
 }
@@ -116,6 +132,10 @@ enum RoomMusic {
 
   /// Fichier.
   String get file => 'saloon/$name.mp3';
+
+  /// Famille, pour les réglages.
+  SoundKind get kind =>
+      stations.contains(this) ? SoundKind.radio : SoundKind.creatures;
 
   /// Stations de radio, dans l'ordre.
   static const stations = [russian, lounge];

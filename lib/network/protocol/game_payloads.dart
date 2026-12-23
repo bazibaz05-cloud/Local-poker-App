@@ -319,6 +319,7 @@ final class TableStatePayload {
     required this.totalChips,
     required this.seats,
     required this.events,
+    this.rebuyAsks = const {},
   });
 
   /// Lit l'instantané.
@@ -350,6 +351,9 @@ final class TableStatePayload {
         for (final e in json.optList('events', (item) => item, maxLength: 256))
           ?TableEvent.tryFromJson(e),
       ],
+      rebuyAsks: json['rebuyAsks'] == null
+          ? const {}
+          : json.reqIntList('rebuyAsks', maxLength: 8).toSet(),
     );
   }
 
@@ -404,7 +408,7 @@ final class TableStatePayload {
   /// Début de la main suivante (heure de l'hôte), entre deux mains.
   final int? nextHandAt;
 
-  /// Total des jetons de la partie (constant).
+  /// Total des jetons de la partie (augmente avec une nouvelle chance).
   final int totalChips;
 
   /// Sièges, par numéro croissant.
@@ -412,6 +416,9 @@ final class TableStatePayload {
 
   /// Événements depuis la version précédente.
   final List<TableEvent> events;
+
+  /// Sièges qui attendent la réponse de l'hôte pour une nouvelle chance.
+  final Set<int> rebuyAsks;
 
   /// Siège du joueur [playerId], s'il est assis.
   SeatState? seatOf(String playerId) {
@@ -446,6 +453,7 @@ final class TableStatePayload {
     'totalChips': totalChips,
     'seats': [for (final s in seats) s.toJson()],
     'events': [for (final e in events) e.toJson()],
+    if (rebuyAsks.isNotEmpty) 'rebuyAsks': rebuyAsks.toList(),
   };
 }
 

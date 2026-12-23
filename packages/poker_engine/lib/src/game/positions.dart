@@ -104,8 +104,17 @@ abstract final class PositionRules {
       );
     }
     final sbPosition = previous.bigBlind;
+    var button = previous.smallBlindPosition;
+    // Des joueurs revenus entre-temps peuvent placer la grosse blind avant ce
+    // siège : le bouton passe alors juste avant la petite blind.
+    final n = active.length;
+    if ((button - sbPosition) % n <= (bb - sbPosition) % n) {
+      do {
+        button = (button - 1) % n;
+      } while (!active[button] || button == bb || button == sbPosition);
+    }
     return BlindPositions(
-      button: previous.smallBlindPosition,
+      button: button,
       smallBlindPosition: sbPosition,
       smallBlind: active[sbPosition] ? sbPosition : null,
       bigBlind: bb,

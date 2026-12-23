@@ -98,11 +98,26 @@ class HomeScreen extends ConsumerWidget {
                   onPressed: () => Navigator.pushNamed(context, Routes.design),
                 ),
                 const SizedBox(height: 14),
-                OutlinedButton.icon(
-                  icon: const Icon(Icons.settings),
-                  label: const Text(Textes.settings),
-                  onPressed: () =>
-                      Navigator.pushNamed(context, Routes.settings),
+                Row(
+                  spacing: 14,
+                  children: [
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.settings),
+                        label: const Text(Textes.settings),
+                        onPressed: () =>
+                            Navigator.pushNamed(context, Routes.settings),
+                      ),
+                    ),
+                    Expanded(
+                      child: OutlinedButton.icon(
+                        icon: const Icon(Icons.history),
+                        label: const Text(Textes.history),
+                        onPressed: () =>
+                            Navigator.pushNamed(context, Routes.history),
+                      ),
+                    ),
+                  ],
                 ),
                 if (showDemo) ...[
                   const SizedBox(height: 28),

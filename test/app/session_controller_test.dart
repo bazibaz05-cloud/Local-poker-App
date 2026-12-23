@@ -137,6 +137,38 @@ void main() {
     expect(controller().resume(), isTrue);
   });
 
+  test('l’hôte vire un joueur en pleine partie', () async {
+    await controller().createTable(
+      config: TableConfig(startingStack: 1000),
+      network: const HostNetwork(ip: '127.0.0.1'),
+      playing: true,
+      pseudo: 'Hôte',
+    );
+    final host = container.read(sessionProvider).host!;
+    final guest = PokerClient();
+    addTearDown(guest.close);
+    await guest.join(host.loopbackTarget, 'Invité');
+    await eventually(
+      () => container.read(hostViewProvider)!.lobby.players.length == 2,
+    );
+    expect(guest.model.joinAck!.rebuys, isTrue);
+    controller().startGame();
+    await eventually(() => guest.model.table != null);
+    controller().kick(guest.model.playerId!);
+    await eventually(() => guest.failure != null);
+    expect(guest.failure?.code, ErrorCode.excluParHote);
+    // Mon tour peut venir avant le sien : je joue, il se couche.
+    await eventually(() {
+      if (container.read(clientViewProvider)!.request != null) {
+        controller().act(const PlayerAction.call());
+      }
+      return page() == SessionPage.table &&
+          container.read(clientViewProvider)!.gameOver != null;
+    }, timeout: const Duration(seconds: 20));
+    final table = container.read(hostViewProvider)!.table!;
+    expect(table.seats.map((s) => s.stack), unorderedEquals([2000, 0]));
+  });
+
   test('l’hôte ne joue pas : vue de spectateur', () async {
     await controller().createTable(
       config: TableConfig(),

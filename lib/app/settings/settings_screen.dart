@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../features/design/design_tile.dart';
 import '../sound/sfx.dart';
+import '../sound/sound_kind.dart';
 import '../sound/sound_service.dart';
 import '../textes.dart';
 import 'settings_controller.dart';
@@ -18,6 +19,7 @@ class SettingsScreen extends ConsumerWidget {
       ref.read(settingsProvider),
       ref.read(ringerModeProvider),
     );
+    // Le bouton d'essai juge du volume, même si les jetons sont coupés.
     if (volume != null) {
       ref.read(soundServiceProvider).play(Sfx.chipsStack, volume: volume);
     }
@@ -76,9 +78,30 @@ class SettingsScreen extends ConsumerWidget {
                 ? (v) => controller.update((s) => s.copyWith(allSoundsHere: v))
                 : null,
           ),
+          const _Heading(Textes.soundKinds),
+          for (final kind in SoundKind.values)
+            SwitchListTile(
+              dense: true,
+              title: Text(kind.label),
+              subtitle: Text(kind.hint),
+              value: !settings.mutedSounds.contains(kind),
+              onChanged: settings.soundOn
+                  ? (on) => controller.update(
+                      (s) => s.copyWith(
+                        mutedSounds: {
+                          for (final k in SoundKind.values)
+                            if (k == kind ? !on : s.mutedSounds.contains(k)) k,
+                        },
+                      ),
+                    )
+                  : null,
+            ),
           const Divider(),
           SwitchListTile(
             title: const Text(Textes.vibrations),
+            subtitle: const Text(
+              kIsWeb ? Textes.vibrationsWebHint : Textes.vibrationsHint,
+            ),
             value: settings.vibrationsOn,
             onChanged: (v) =>
                 controller.update((s) => s.copyWith(vibrationsOn: v)),
@@ -99,4 +122,16 @@ class SettingsScreen extends ConsumerWidget {
       ),
     );
   }
+}
+
+class _Heading extends StatelessWidget {
+  const _Heading(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: Text(text, style: Theme.of(context).textTheme.titleSmall),
+  );
 }

@@ -22,6 +22,8 @@ final class TableUi {
     this.looking = const {},
     this.gestures = const {},
     this.signals = false,
+    this.rebuys = false,
+    this.rebuyAsks = const [],
   });
 
   /// Dernier instantané.
@@ -68,6 +70,22 @@ final class TableUi {
 
   /// L'hôte comprend les regards et les cartes montrées par choix.
   final bool signals;
+
+  /// L'hôte comprend les demandes de nouvelle chance.
+  final bool rebuys;
+
+  /// Hôte : joueurs qui attendent sa réponse pour une nouvelle chance.
+  final List<RebuyAsk> rebuyAsks;
+
+  /// J'attends la réponse de l'hôte à ma demande de nouvelle chance.
+  bool get rebuyAsked => table.rebuyAsks.contains(mySeat);
+
+  /// Éliminé, je peux demander une nouvelle chance.
+  bool get canAskRebuy =>
+      rebuys &&
+      me?.status == SeatStatus.eliminated &&
+      connection == ConnectionStatus.connected &&
+      !rebuyAsked;
 
   /// Vrai pour l'hôte qui ne joue pas.
   bool get spectator => mySeat == null;

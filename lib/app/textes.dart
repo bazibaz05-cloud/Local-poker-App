@@ -222,11 +222,71 @@ abstract final class Textes {
   static const newGame = 'Nouvelle partie';
   static const waitingNewGame = 'L’hôte peut lancer une nouvelle partie.';
 
+  // Nouvelle chance
+  static const askRebuy = 'Nouvelle chance';
+  static const youAreOut = 'Vous n’avez plus de jetons.';
+  static const rebuyAsked = 'Demande envoyée à l’hôte…';
+  static const rebuyRefused = 'L’hôte a refusé la nouvelle chance.';
+  static String rebuyRequest(String pseudo, String amount) =>
+      '$pseudo demande une nouvelle chance ($amount jetons).';
+  static String rebuyBack(String pseudo, String amount) =>
+      '$pseudo revient avec $amount jetons.';
+  static String rebuyMine(String amount) =>
+      'Nouvelle chance : vous repartez avec $amount jetons.';
+  static const accept = 'Accepter';
+  static const refuse = 'Refuser';
+
+  // Exclusion pendant la partie
+  static const kickPlayer = 'Exclure un joueur';
+  static String kickConfirm(String pseudo) =>
+      'Exclure $pseudo ? Ses jetons seront partagés entre les autres joueurs.';
+  static const noOneToKick = 'Aucun autre joueur à la table.';
+  static const leftTable = 'A quitté la table';
+  static String chipsShared(String pseudo) =>
+      '$pseudo est exclu. Ses jetons sont partagés.';
+  static String chipsSharedMine(String pseudo, String amount) =>
+      '$pseudo est exclu. Vous recevez $amount jetons.';
+
+  // Historique
+  static const history = 'Historique des mains';
+  static const historyEmpty =
+      'Aucune main pour l’instant. Elles s’ajoutent ici dès qu’elles sont '
+      'terminées.';
+  static const historyClear = 'Effacer l’historique';
+  static const historyClearConfirm =
+      'Effacer toutes les mains de l’historique sur cet appareil ?';
+  static String historyGame(String date) => 'Partie du $date';
+  static const historyMyCards = 'Mes cartes';
+  static const historyBoard = 'Table';
+  static const historyShownCards = 'Cartes montrées';
+  static const historyPartial =
+      'Connexion perdue pendant cette main : une partie manque.';
+
   // Réglages
   static const settingsTitle = 'Réglages';
   static const sound = 'Sons';
   static const volume = 'Volume';
   static const vibrations = 'Vibrations';
+  static const vibrationsHint =
+      'Le téléphone vibre quand c’est à vous de jouer.';
+  static const vibrationsWebHint =
+      'Quand c’est à vous de jouer. Safari sur iPhone ne permet pas aux pages '
+      'web de vibrer.';
+  static const soundKinds = 'Choisir les sons';
+  static const soundRadio = 'Radio';
+  static const soundRadioHint = 'La radio du design réaliste';
+  static const soundCreatures = 'Musique des créatures';
+  static const soundCreaturesHint =
+      'Quand un joueur éliminé est emporté, dans le design réaliste';
+  static const soundTable = 'Jetons et cartes';
+  static const soundTableHint = 'Mises, distribution, parole, pots gagnés';
+  static const soundTimer = 'Alerte du minuteur';
+  static const soundTimerHint = 'Les cinq dernières secondes pour jouer';
+  static const soundGestures = 'Gestes des joueurs';
+  static const soundGesturesHint = 'Verre, cigare, applaudissements, poing';
+  static const soundRoom = 'Décor du saloon';
+  static const soundRoomHint = 'Chat, coucou, fenêtre, bouteilles, lustre';
+  static const radioMuted = 'Radio coupée : voir Réglages';
   static const reducedMotion = 'Animations réduites';
   static const reducedMotionHint = 'Moins de mouvement à l’écran';
   static const tryOutSound = 'Essayer le son';

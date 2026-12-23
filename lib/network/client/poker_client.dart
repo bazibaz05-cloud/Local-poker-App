@@ -397,6 +397,12 @@ final class PokerClient {
         ShowHandPayload(handNumber: handNumber).toJson(),
       );
 
+  /// Vrai si l'hôte comprend [askRebuy] (hôte à jour).
+  bool get rebuys => model.joinAck?.rebuys ?? false;
+
+  /// Éliminé, je demande une nouvelle chance à l'hôte.
+  bool askRebuy() => rebuys && _sendMessage(MessageType.askRebuy, const {});
+
   /// Reconnexion immédiate (retour de l'appli au premier plan, ou bouton
   /// « Réessayer » après un abandon).
   void retryNow() {

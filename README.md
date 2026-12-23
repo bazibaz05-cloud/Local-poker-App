@@ -23,8 +23,8 @@ rejoignent en scannant un QR code.
 
 ## Fonctionnalités
 
-- **Partie** : format tournoi de 2 à 8 joueurs (tapis de départ identiques, élimination, sans
-  recave), blinds croissantes (préréglages « Rapide », « Normale », « Lente » ou niveaux sur
+- **Partie** : format tournoi de 2 à 8 joueurs (tapis de départ identiques, élimination,
+  nouvelle chance si l'hôte l'accorde), blinds croissantes (préréglages « Rapide », « Normale », « Lente » ou niveaux sur
   mesure), valeurs de jetons réglables, pots secondaires et partages. À l'abattage, le
   gagnant montre ses cartes ; les autres ont 5 secondes pour choisir de montrer les leurs.
 - **Designs** : six présentations de la table, au choix de chaque joueur sur son téléphone (voir
@@ -42,7 +42,7 @@ rejoignent en scannant un QR code.
   (détails dans [`docs/PROTOCOLE.md`](docs/PROTOCOLE.md)).
 - **Minuteurs** : anneau de temps autour du joueur actif, banque de temps, bip et vibration
   pendant les 5 dernières secondes, joueur marqué « Absent » après deux temps dépassés.
-- **Hôte** : salon avec QR code, exclusion d'un joueur, lancement, pause et reprise, fermeture
+- **Hôte** : salon avec QR code, exclusion d'un joueur (aussi en pleine partie), lancement, pause et reprise, fermeture
   de la table, nouvelle partie avec les mêmes joueurs. L'hôte peut jouer lui aussi (« Je joue aussi ») ou seulement arbitrer.
 - **Robustesse** : battement toutes les 3 secondes, connexion déclarée perdue après 10 secondes
   de silence, reconnexion automatique avec le jeton du joueur (même siège, mêmes cartes),
@@ -55,10 +55,12 @@ rejoignent en scannant un QR code.
 - **Sons et vibrations** : bips de remplacement générés (aucun fichier téléchargé), répartis
   entre les téléphones pour éviter l'écho, réglés par le volume « média » ; vibrations au tour du
   joueur et pendant le décompte.
+- **Historique des mains** : les 100 dernières mains jouées sur ce téléphone, avec ses cartes, le
+  tableau, les actions et le gain. Les cartes d'un autre joueur n'y sont que s'il les a montrées.
 - **Accessibilité** : libellés pour TalkBack et VoiceOver (cartes, sièges, montants, actions),
   texte agrandi pris en charge (plafonné à 130 % à la table pour garder la disposition).
 - **Partie de démonstration** : vous contre 5 bots sur ce seul téléphone, pour découvrir l'appli.
-- **Réglages mémorisés** : sons et volume, vibrations, animations réduites, « Tous les sons sur
+- **Réglages mémorisés** : sons (par famille) et volume, vibrations, animations réduites, « Tous les sons sur
   ce téléphone », dernier pseudo, nom et mot de passe du partage de connexion iPhone.
 
 ## Installation et compilation
@@ -235,6 +237,12 @@ modifier. Les messages de jeu, eux, restent chiffrés.
   automatiquement jusqu'à « Je suis de retour ».
 - L'hôte dispose de « Pause » et « Reprendre » (minuteurs et niveaux de blinds gelés), et ferme
   la table depuis le menu. Un joueur peut « Quitter la table ».
+- Couché, on garde ses cartes en main et on peut toujours les regarder.
+- Menu > « Exclure un joueur » (hôte) : le joueur se couche, et ses jetons sont partagés entre les
+  autres à la fin de la main.
+- Sans jetons, « Nouvelle chance » envoie une demande à l'hôte. S'il accepte, on repart avec le
+  tapis de départ à la main suivante, même si la partie venait de finir.
+- Menu ou accueil > « Historique des mains ».
 - Si un téléphone passe en arrière-plan ou perd le réseau, il se reconnecte seul à son retour.
   Si l'appli est fermée, l'accueil propose « Reprendre la partie en cours ».
 
@@ -266,7 +274,9 @@ demandent la même version de l'appli sur tous les téléphones.
 ### Réglages
 
 Sons et volume (avec un bouton d'essai), vibrations, « Animations réduites », « Tous les sons sur
-cet appareil ». Sur Android, l'appli s'entend aussi en mode silencieux ou vibreur, sauf si « Suivre
+cet appareil ». « Choisir les sons » coupe une famille à la fois : radio, musique des créatures,
+jetons et cartes, alerte du minuteur, gestes des joueurs, décor du saloon. Le téléphone vibre quand
+c'est à vous de jouer ; Safari sur iPhone ne permet pas aux pages web de vibrer. Sur Android, l'appli s'entend aussi en mode silencieux ou vibreur, sauf si « Suivre
 le mode silencieux » est activé. Par défaut, chaque téléphone ne joue que ses propres sons (ses mises, son minuteur) et l'hôte joue
 les sons de la table (distribution, tableau, gains), pour éviter l'écho de 8 téléphones posés
 côte à côte.

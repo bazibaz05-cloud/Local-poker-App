@@ -107,6 +107,16 @@ TableEvent encodeGameEvent(GameEvent event, {Set<int> mucked = const {}}) =>
         'playerId': e.playerId,
         'place': e.place,
       }),
+      ChipsShared e => TableEvent(TableEventType.chipsShared, {
+        'seat': e.seat,
+        'shares': [
+          for (final s in e.shares) {'seat': s.seat, 'amount': s.amount},
+        ],
+      }),
+      PlayerRebought e => TableEvent(TableEventType.rebuy, {
+        'seat': e.seat,
+        'amount': e.amount,
+      }),
       GameOver _ => const TableEvent(TableEventType.gameOver),
     };
 

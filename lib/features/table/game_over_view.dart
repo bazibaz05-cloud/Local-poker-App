@@ -14,6 +14,8 @@ class GameOverView extends StatelessWidget {
     required this.onQuit,
     this.myId,
     this.onNewGame,
+    this.onAskRebuy,
+    this.rebuyAsked = false,
     super.key,
   });
 
@@ -28,6 +30,12 @@ class GameOverView extends StatelessWidget {
 
   /// Nouvelle partie (hôte).
   final VoidCallback? onNewGame;
+
+  /// Demander une nouvelle chance (joueur éliminé).
+  final VoidCallback? onAskRebuy;
+
+  /// La demande attend la réponse de l'hôte.
+  final bool rebuyAsked;
 
   /// Quitter ou fermer la table.
   final VoidCallback onQuit;
@@ -99,6 +107,19 @@ class GameOverView extends StatelessWidget {
                     style: TextStyle(color: AppColors.textMuted),
                   ),
                 ),
+              if (rebuyAsked)
+                const Padding(
+                  padding: EdgeInsets.only(bottom: 12),
+                  child: Text(Textes.rebuyAsked, textAlign: TextAlign.center),
+                ),
+              if (onAskRebuy != null) ...[
+                FilledButton.tonalIcon(
+                  onPressed: onAskRebuy,
+                  icon: const Icon(Icons.favorite_outline),
+                  label: const Text(Textes.askRebuy),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (onNewGame != null) ...[
                 FilledButton.icon(
                   onPressed: onNewGame,

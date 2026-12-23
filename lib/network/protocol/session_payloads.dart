@@ -144,6 +144,7 @@ final class JoinAckPayload {
     required this.hostTime,
     this.signals = true,
     this.gestures = true,
+    this.rebuys = true,
   });
 
   /// Lit le contenu.
@@ -155,6 +156,7 @@ final class JoinAckPayload {
     hostTime: json.reqInt('hostTime'),
     signals: json.optBool('signals'),
     gestures: json.optBool('gestures'),
+    rebuys: json.optBool('rebuys'),
   );
 
   /// Identifiant du joueur à cette table.
@@ -178,6 +180,9 @@ final class JoinAckPayload {
   /// Cet hôte comprend `GESTURE`.
   final bool gestures;
 
+  /// Cet hôte comprend `ASK_REBUY`.
+  final bool rebuys;
+
   /// Représentation JSON.
   JsonMap toJson() => {
     'playerId': playerId,
@@ -187,6 +192,7 @@ final class JoinAckPayload {
     'hostTime': hostTime,
     'signals': signals,
     'gestures': gestures,
+    'rebuys': rebuys,
   };
 }
 

@@ -14,6 +14,7 @@ import '../../app/settings/local_store.dart';
 import '../../app/settings/settings_controller.dart';
 import '../../app/settings/table_design.dart';
 import '../../app/sound/saloon_audio.dart';
+import '../../app/sound/sound_kind.dart';
 import '../../app/sound/sound_service.dart';
 import '../../app/textes.dart';
 import '../../app/theme.dart';
@@ -28,6 +29,8 @@ import 'effects/table_plan.dart';
 import 'effects/table_sounds.dart';
 import 'game_over_view.dart';
 import 'my_hand.dart';
+import 'players_dialog.dart';
+import 'table_news.dart';
 import 'table_ui.dart';
 
 /// Construit les données de la table depuis la session (fonction pure,
@@ -51,6 +54,8 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       looking: view.looking,
       gestures: view.gestures,
       signals: view.signals,
+      rebuys: view.rebuys,
+      rebuyAsks: host?.rebuyAsks ?? const [],
     );
   }
   final table = host?.table;
@@ -63,6 +68,7 @@ TableUi? tableUiOf(SessionState session, ClientView? view, HostView? host) {
       isHost: true,
       looking: host.looking,
       gestures: host.gestures,
+      rebuyAsks: host.rebuyAsks,
     );
   }
   return null;
@@ -127,6 +133,11 @@ class TableScreen extends ConsumerWidget {
           loadStats: () => readJsonObject(store, _statsKey),
           saveStats: (json) =>
               unawaited(store.write(_statsKey, jsonEncode(json))),
+          radioMuted: ref.watch(
+            settingsProvider.select(
+              (s) => s.mutedSounds.contains(SoundKind.radio),
+            ),
+          ),
         ),
         alert: session.alert,
         commands: TableCommands(
@@ -145,6 +156,13 @@ class TableScreen extends ConsumerWidget {
           showHand: controller.showHand,
           chooseDesign: () =>
               unawaited(Navigator.of(context).pushNamed(Routes.design)),
+          history: () =>
+              unawaited(Navigator.of(context).pushNamed(Routes.history)),
+          players: session.isHost
+              ? () => unawaited(showPlayersDialog(context))
+              : null,
+          askRebuy: controller.askRebuy,
+          answerRebuy: controller.answerRebuy,
         ),
       ),
     );
@@ -169,7 +187,15 @@ final class TableCommands {
     this.gesture = _ignoreGesture,
     this.showHand = _ignoreShow,
     this.chooseDesign,
+    this.history,
+    this.players,
+    this.askRebuy = _ignoreAsk,
+    this.answerRebuy = _ignoreAnswer,
   });
+
+  static bool _ignoreAsk() => false;
+
+  static void _ignoreAnswer(String playerId, {required bool accept}) {}
 
   static void _ignoreLook({required bool looking}) {}
 
@@ -227,6 +253,18 @@ final class TableCommands {
 
   /// Ouvre le choix du design de la table.
   final void Function()? chooseDesign;
+
+  /// Ouvre l'historique des mains.
+  final void Function()? history;
+
+  /// Ouvre la liste des joueurs, pour en exclure un (hôte).
+  final void Function()? players;
+
+  /// Éliminé, je demande une nouvelle chance.
+  final bool Function() askRebuy;
+
+  /// Accepte ou refuse la nouvelle chance d'un joueur (hôte).
+  final void Function(String playerId, {required bool accept}) answerRebuy;
 }
 
 /// Table complète : barre du haut, table, mes cartes, barre d'action,
@@ -297,8 +335,6 @@ class TableBody extends StatelessWidget {
     ActionRequestPayload? request,
     bool over,
   ) {
-    final classic = design == TableDesign.classique;
-    final reduced = reducedMotion || MediaQuery.disableAnimationsOf(context);
     final background = designBackground(design, choices);
     return AnnotatedRegion<SystemUiOverlayStyle>(
       value: background.computeLuminance() > 0.4
@@ -307,79 +343,106 @@ class TableBody extends StatelessWidget {
       child: Scaffold(
         backgroundColor: background,
         body: SafeArea(
-          child: Stack(
+          child: Column(
             children: [
-              Column(
-                children: [
-                  if (classic)
-                    _TopBar(
-                      ui: ui,
-                      onPause: ui.isHost && !t.isOver
-                          ? () => t.paused ? c.resume() : c.pause()
-                          : null,
-                      onSettings: c.settings,
-                      onDesign: c.chooseDesign,
-                      onQuit: c.quit,
-                    ),
-                  NetworkAlertBanner(
-                    alert: alert,
-                    onReconnectWifi: switch (c.reconnectWifi) {
-                      final reconnect? => () => unawaited(
-                        reconnectWifiWithFeedback(context, reconnect),
-                      ),
-                      null => null,
-                    },
-                  ),
-                  if (ui.connection == ConnectionStatus.reconnecting &&
-                      alert != NetworkAlert.wifiLost)
-                    _Banner(
-                      icon: Icons.wifi_off,
-                      text: Textes.connectionLost,
-                      action: Textes.retry,
-                      onAction: c.retry,
-                    ),
-                  if (classic)
-                    ..._classic(t, me, c, request, reduced)
-                  else
-                    Expanded(
-                      child: DesignView(
-                        design: design,
-                        ui: ui,
-                        commands: c,
-                        choices: choices,
-                        haptics: haptics && !ui.spectator,
-                        reducedMotion: reduced,
-                        onSound: onSound,
-                        saloon: saloon,
-                      ),
-                    ),
-                ],
-              ),
-              if (t.paused && !over)
-                _PauseVeil(
-                  isHost: ui.isHost,
-                  onResume: ui.isHost ? c.resume : null,
+              for (final ask in ui.rebuyAsks)
+                RebuyBanner(
+                  key: ValueKey('rebuy-${ask.id}'),
+                  ask: ask,
+                  amount: ui.config.startingStack,
+                  onAnswer: ({required accept}) =>
+                      c.answerRebuy(ask.id, accept: accept),
                 ),
-              if (over)
-                Positioned.fill(
-                  child: _LateReveal(
-                    // Le temps de voir la créature emporter le dernier perdant.
-                    delay: design == TableDesign.realiste && !reduced
-                        ? const Duration(seconds: 9)
-                        : Duration.zero,
-                    child: GameOverView(
-                      result: ui.gameOver!,
-                      myId: ui.myId,
-                      isHost: ui.isHost,
-                      onNewGame: ui.isHost ? c.newGame : null,
-                      onQuit: c.quit,
-                    ),
-                  ),
-                ),
+              TableNews(table: t, mySeat: ui.mySeat),
+              Expanded(child: _stack(context, t, me, c, request, over)),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _stack(
+    BuildContext context,
+    TableStatePayload t,
+    SeatState? me,
+    TableCommands c,
+    ActionRequestPayload? request,
+    bool over,
+  ) {
+    final classic = design == TableDesign.classique;
+    final reduced = reducedMotion || MediaQuery.disableAnimationsOf(context);
+    return Stack(
+      children: [
+        Column(
+          children: [
+            if (classic)
+              _TopBar(
+                ui: ui,
+                onPause: ui.isHost && !t.isOver
+                    ? () => t.paused ? c.resume() : c.pause()
+                    : null,
+                onSettings: c.settings,
+                onDesign: c.chooseDesign,
+                onHistory: c.history,
+                onPlayers: c.players,
+                onQuit: c.quit,
+              ),
+            NetworkAlertBanner(
+              alert: alert,
+              onReconnectWifi: switch (c.reconnectWifi) {
+                final reconnect? => () => unawaited(
+                  reconnectWifiWithFeedback(context, reconnect),
+                ),
+                null => null,
+              },
+            ),
+            if (ui.connection == ConnectionStatus.reconnecting &&
+                alert != NetworkAlert.wifiLost)
+              _Banner(
+                icon: Icons.wifi_off,
+                text: Textes.connectionLost,
+                action: Textes.retry,
+                onAction: c.retry,
+              ),
+            if (classic)
+              ..._classic(t, me, c, request, reduced)
+            else
+              Expanded(
+                child: DesignView(
+                  design: design,
+                  ui: ui,
+                  commands: c,
+                  choices: choices,
+                  haptics: haptics && !ui.spectator,
+                  reducedMotion: reduced,
+                  onSound: onSound,
+                  saloon: saloon,
+                ),
+              ),
+          ],
+        ),
+        if (t.paused && !over)
+          _PauseVeil(isHost: ui.isHost, onResume: ui.isHost ? c.resume : null),
+        if (over)
+          Positioned.fill(
+            child: _LateReveal(
+              // Le temps de voir la créature emporter le dernier perdant.
+              delay: design == TableDesign.realiste && !reduced
+                  ? const Duration(seconds: 9)
+                  : Duration.zero,
+              child: GameOverView(
+                result: ui.gameOver!,
+                myId: ui.myId,
+                isHost: ui.isHost,
+                onNewGame: ui.isHost ? c.newGame : null,
+                onAskRebuy: ui.canAskRebuy ? c.askRebuy : null,
+                rebuyAsked: ui.rebuyAsked,
+                onQuit: c.quit,
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -405,13 +468,22 @@ class TableBody extends StatelessWidget {
     if (ui.spectator)
       const _Banner(icon: Icons.visibility, text: Textes.spectator)
     else ...[
-      if (me != null && me.absent && !t.isOver)
+      if (me != null && me.absent && !t.isOver && !ui.canAskRebuy)
         _Banner(
           icon: Icons.hourglass_bottom,
           text: Textes.youAreAway,
           action: Textes.imBack,
           onAction: c.sitBack,
         ),
+      if (ui.canAskRebuy)
+        _Banner(
+          icon: Icons.replay,
+          text: Textes.youAreOut,
+          action: Textes.askRebuy,
+          onAction: c.askRebuy,
+        )
+      else if (ui.rebuyAsked)
+        const _Banner(icon: Icons.hourglass_top, text: Textes.rebuyAsked),
       if (ui.canShowCards)
         _Banner(
           icon: Icons.visibility_outlined,
@@ -456,6 +528,8 @@ class _TopBar extends StatelessWidget {
     required this.onPause,
     required this.onSettings,
     required this.onDesign,
+    required this.onHistory,
+    required this.onPlayers,
     required this.onQuit,
   });
 
@@ -463,6 +537,8 @@ class _TopBar extends StatelessWidget {
   final VoidCallback? onPause;
   final VoidCallback onSettings;
   final VoidCallback? onDesign;
+  final VoidCallback? onHistory;
+  final VoidCallback? onPlayers;
   final VoidCallback onQuit;
 
   @override
@@ -520,6 +596,16 @@ class _TopBar extends StatelessWidget {
                 value: onSettings,
                 child: const Text(Textes.settingsTitle),
               ),
+              if (onHistory != null)
+                PopupMenuItem(
+                  value: onHistory,
+                  child: const Text(Textes.history),
+                ),
+              if (onPlayers != null)
+                PopupMenuItem(
+                  value: onPlayers,
+                  child: const Text(Textes.kickPlayer),
+                ),
               PopupMenuItem(
                 value: onQuit,
                 child: Text(ui.isHost ? Textes.closeTable : Textes.leaveTable),

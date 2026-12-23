@@ -8,6 +8,7 @@ import 'actions.dart';
 import 'events.dart';
 import 'hand_engine.dart';
 import 'positions.dart';
+import 'pots.dart';
 import 'rule_violation.dart';
 
 /// Joueur assis à la table au début de la partie.
@@ -33,7 +34,8 @@ abstract interface class GamePlayer {
   /// Tapis entre deux mains (pendant une main, voir [HandEngine.player]).
   int get stack;
 
-  /// Vrai si le joueur n'a plus de jetons.
+  /// Vrai si le joueur n'a plus de jetons (perdus, ou partagés parce qu'il a
+  /// été exclu).
   bool get isEliminated;
 
   /// Place finale (1 pour le vainqueur), ou `null` si le joueur est encore en
@@ -46,8 +48,8 @@ typedef DeckFactory = Deck Function(int handNumber);
 
 /// Une partie complète : suite de mains, bouton, blinds, éliminations.
 ///
-/// Format tournoi : tapis de départ fixe, pas de recave, pas d'arrivée en
-/// cours de partie. La partie se termine quand un seul joueur a encore des
+/// Format tournoi : tapis de départ fixe, pas d'arrivée en cours de partie.
+/// Un joueur éliminé ne revient que si l'hôte lui rend des jetons ([rebuy]). La partie se termine quand un seul joueur a encore des
 /// jetons. Le temps (minuteurs, niveaux) est géré par l'hôte, qui appelle
 /// [scheduleLevel] et [timeout] au bon moment.
 final class Game {
@@ -113,7 +115,7 @@ final class Game {
   final int _firstButton;
   final Random _random;
   late final DeckFactory _deckFactory;
-  late final int _totalChips;
+  late int _totalChips;
   BlindPositions? _lastPositions;
   int _handNumber = 0;
   int _levelIndex = 0;
@@ -173,7 +175,8 @@ final class Game {
       ? config.blindStructure.levelAt(_levelIndex + 1)
       : null;
 
-  /// Total des jetons de la table au début de la partie.
+  /// Total des jetons de la table : ceux du début de la partie, et ceux des
+  /// nouvelles chances ([rebuy]).
   int get totalChips => _totalChips;
 
   /// Total des jetons comptés maintenant (tapis + mises) : doit toujours être
@@ -262,7 +265,13 @@ final class Game {
     final active = [for (final p in _players) !p.eliminated];
     final previous = _lastPositions;
     final positions = previous == null
-        ? PositionRules.firstHand(button: _firstButton, active: active)
+        ? PositionRules.firstHand(
+            // Son joueur a pu être exclu avant la première main.
+            button: active[_firstButton]
+                ? _firstButton
+                : PositionRules.nextActive(_firstButton, active),
+            active: active,
+          )
         : PositionRules.nextHand(previous: previous, active: active);
     _lastPositions = positions;
     _handNumber++;
@@ -295,9 +304,12 @@ final class Game {
     return events;
   }
 
-  /// Temps écoulé pour le siège [seat] (voir [HandEngine.timeout]).
+  /// Temps écoulé pour le siège [seat] (voir [HandEngine.timeout]). Un joueur
+  /// exclu se couche toujours.
   List<GameEvent> timeout(int seat) {
-    final events = [..._requireHand().timeout(seat)];
+    final events = [
+      ..._requireHand().timeout(seat, fold: _players[seat].expelled),
+    ];
     _settleIfComplete(events);
     return events;
   }
@@ -309,6 +321,48 @@ final class Game {
     final events = [...hand.advance()];
     _settleIfComplete(events);
     return events;
+  }
+
+  /// Retire le joueur du siège [seat] de la partie ; ses jetons sont partagés
+  /// entre ceux qui restent.
+  ///
+  /// Pendant une main, il la termine sans jouer (il se couche à son tour) et
+  /// il est éliminé à la fin de celle-ci ; sinon, il l'est tout de suite.
+  List<GameEvent> expel(int seat) {
+    final player = _players[seat];
+    if (_over || player.eliminated || player.expelled) return const [];
+    player.expelled = true;
+    if (isHandInProgress) return const [];
+    final events = <GameEvent>[];
+    _eliminate(const [], events);
+    return events;
+  }
+
+  /// Rend [amount] jetons au joueur éliminé du siège [seat] : il revient à la
+  /// prochaine main. Une partie terminée reprend.
+  List<GameEvent> rebuy(int seat, int amount) {
+    final player = _players[seat];
+    if (!player.eliminated || player.expelled) {
+      throw StateError('Ce joueur ne peut pas revenir.');
+    }
+    if (amount <= 0 || amount % config.chipUnit != 0) {
+      throw ArgumentError.value(amount, 'amount');
+    }
+    final place = player.finishPlace!;
+    player
+      ..eliminated = false
+      ..finishPlace = null
+      ..stack = amount;
+    _totalChips += amount;
+    for (final p in _players) {
+      // Ceux qui étaient aussi bien ou mieux classés reculent d'une place.
+      if (p.eliminated && p.finishPlace! <= place) {
+        p.finishPlace = p.finishPlace! + 1;
+      }
+      if (!p.eliminated) p.finishPlace = null;
+    }
+    _over = false;
+    return [PlayerRebought(seat: seat, playerId: player.id, amount: amount)];
   }
 
   HandEngine _requireHand() {
@@ -325,25 +379,48 @@ final class Game {
       return;
     }
     _handSettled = true;
-    final remainingBefore = activePlayerCount;
     final busted = <_Player>[];
     for (final hp in hand.players) {
       final player = _players[hp.seat];
       player.stack = hp.stack;
-      if (hp.stack == 0) busted.add(player);
+      if (hp.stack == 0 && !player.expelled) busted.add(player);
     }
     int startOf(_Player p) => hand.player(p.seat)!.startingStack;
     busted.sort((a, b) => startOf(b) - startOf(a));
-    final remainingAfter = remainingBefore - busted.length;
+    _eliminate(busted, events, startOf: startOf);
+  }
+
+  /// Élimine les joueurs sans jetons ([busted]) et les joueurs exclus,
+  /// classés derrière eux, et détecte la fin de partie.
+  void _eliminate(
+    List<_Player> busted,
+    List<GameEvent> events, {
+    int Function(_Player p)? startOf,
+  }) {
+    final expelled = [
+      for (final p in _players)
+        if (p.expelled && !p.eliminated) p,
+    ];
+    if (expelled.length + busted.length == activePlayerCount) {
+      // Un joueur exclu avait pris tous les jetons : ses adversaires les
+      // retrouvent.
+      busted = const [];
+    }
+    for (final p in expelled) {
+      _share(p, [
+        for (final o in _players)
+          if (!o.eliminated && !o.expelled && !busted.contains(o)) o,
+      ], events);
+    }
+    final remainingAfter = activePlayerCount - busted.length - expelled.length;
     for (final p in busted) {
       // Éliminés sur la même main : le plus gros tapis de départ est mieux
       // classé ; à tapis égal, même place.
-      final better = busted.where((o) => startOf(o) > startOf(p)).length;
-      p.eliminated = true;
-      p.finishPlace = remainingAfter + 1 + better;
-      events.add(
-        PlayerEliminated(seat: p.seat, playerId: p.id, place: p.finishPlace!),
-      );
+      final better = busted.where((o) => startOf!(o) > startOf(p)).length;
+      _place(p, remainingAfter + 1 + better, events);
+    }
+    for (final p in expelled) {
+      _place(p, remainingAfter + busted.length + 1, events);
     }
     if (remainingAfter <= 1) {
       _over = true;
@@ -352,6 +429,35 @@ final class Game {
       }
       events.add(GameOver(standings));
     }
+  }
+
+  /// Partage le tapis de [from] entre [others] à parts égales, à l'unité de
+  /// jeton près : le reste va aux premiers sièges après le sien.
+  void _share(_Player from, List<_Player> others, List<GameEvent> events) {
+    final amount = from.stack;
+    if (amount == 0 || others.isEmpty) return;
+    final n = _players.length;
+    int distance(_Player p) => (p.seat - from.seat) % n;
+    others.sort((a, b) => distance(a) - distance(b));
+    final units = amount ~/ config.chipUnit;
+    final shares = <PotShare>[];
+    for (final (i, p) in others.indexed) {
+      final part =
+          (units ~/ others.length + (i < units % others.length ? 1 : 0)) *
+          config.chipUnit;
+      if (part == 0) continue;
+      p.stack += part;
+      shares.add(PotShare(p.seat, part));
+    }
+    from.stack = 0;
+    events.add(ChipsShared(seat: from.seat, shares: shares));
+  }
+
+  void _place(_Player p, int place, List<GameEvent> events) {
+    p
+      ..eliminated = true
+      ..finishPlace = place;
+    events.add(PlayerEliminated(seat: p.seat, playerId: p.id, place: place));
   }
 }
 
@@ -370,6 +476,9 @@ final class _Player implements GamePlayer {
 
   /// Vrai une fois le joueur éliminé.
   bool eliminated = false;
+
+  /// Exclu par l'hôte : éliminé dès qu'aucune main ne le retient.
+  bool expelled = false;
 
   @override
   int? finishPlace;

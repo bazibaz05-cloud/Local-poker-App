@@ -10,6 +10,7 @@ import '../../platform/platform_providers.dart';
 import '../settings/app_settings.dart';
 import 'browser_audio.dart';
 import 'sfx.dart';
+import 'sound_kind.dart';
 
 /// Lecture des fichiers son. Remplacée par un faux dans les tests.
 abstract interface class SoundPlayer {
@@ -163,7 +164,14 @@ final class SilentSoundPlayer implements SoundPlayer {
 /// Volume effectif d'un son, ou `null` s'il ne doit pas sortir sur ce
 /// téléphone (fonction pure, testée). Comme dans un jeu, le mode silencieux
 /// ou vibreur ne coupe rien, sauf si le joueur l'a demandé dans les réglages.
-double? effectiveVolume(AppSettings settings, RingerMode ringer) {
+///
+/// [kind] : famille du son, que le joueur peut avoir coupée.
+double? effectiveVolume(
+  AppSettings settings,
+  RingerMode ringer, [
+  SoundKind? kind,
+]) {
+  if (settings.mutedSounds.contains(kind)) return null;
   if (!settings.soundOn || settings.volume <= 0) return null;
   if (settings.muteWithRinger && ringer != RingerMode.normal) return null;
   return settings.volume.clamp(0.0, 1.0);

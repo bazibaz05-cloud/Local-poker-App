@@ -24,7 +24,12 @@ import 'stats_board.dart';
 /// Absent, il est muet et n'enregistre rien.
 final class SaloonServices {
   /// Crée les services.
-  const SaloonServices({this.audio, this.loadStats, this.saveStats});
+  const SaloonServices({
+    this.audio,
+    this.loadStats,
+    this.saveStats,
+    this.radioMuted = false,
+  });
 
   /// Sons.
   final RoomAudio? audio;
@@ -34,6 +39,9 @@ final class SaloonServices {
 
   /// Enregistre les statistiques.
   final void Function(Map<String, Object?> json)? saveStats;
+
+  /// La radio est coupée dans les réglages.
+  final bool radioMuted;
 }
 
 /// Couleurs de la barre de commandes.
@@ -385,6 +393,8 @@ class _RealisticDesignState extends State<RealisticDesign>
         _director.announce(
           a.radio == 0
               ? 'Radio coupée'
+              : widget.services.radioMuted
+              ? Textes.radioMuted
               : 'Radio : ${RoomMusic.stations[a.radio - 1].title}',
           length: 2,
         );
@@ -590,7 +600,9 @@ class _RealisticDesignState extends State<RealisticDesign>
   // Toucher -----------------------------------------------------------------
 
   bool get _canLook =>
-      _model.ui.myCards != null && !_model.out && !_model.myCardsShown;
+      _model.ui.myCards != null &&
+      _director.state.seated &&
+      !_model.myCardsShown;
 
   void _down(PointerDownEvent event) {
     final scene = _scene;
