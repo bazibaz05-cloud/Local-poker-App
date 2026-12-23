@@ -42,6 +42,7 @@ ls "$app/lib"
 
 tool=build/appimage/appimagetool
 curl -fsSL -o "$tool" https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  $tool" | sha256sum --check --quiet
 chmod +x "$tool"
 ARCH=x86_64 "$tool" --appimage-extract-and-run "$app" "$out"
 ls -lh "$out"

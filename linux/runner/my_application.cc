@@ -52,12 +52,6 @@ static void device_method_call_cb(FlMethodChannel* channel, FlMethodCall* call,
 
 // Default size, reduced on screens that are too small for it.
 static void set_window_size(GtkWindow* window) {
-  // Smallest size at which every table design stays usable.
-  GdkGeometry geometry = {};
-  geometry.min_width = 420;
-  geometry.min_height = 600;
-  gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
-
   gint width = 1280;
   gint height = 800;
   GdkDisplay* display = gdk_display_get_default();
@@ -69,6 +63,11 @@ static void set_window_size(GtkWindow* window) {
     width = MIN(width, area.width);
     height = MIN(height, area.height);
   }
+  // Smallest size at which every table design stays usable.
+  GdkGeometry geometry = {};
+  geometry.min_width = MIN(420, width);
+  geometry.min_height = MIN(600, height);
+  gtk_window_set_geometry_hints(window, nullptr, &geometry, GDK_HINT_MIN_SIZE);
   gtk_window_set_default_size(window, width, height);
   gtk_window_set_position(window, GTK_WIN_POS_CENTER);
 }

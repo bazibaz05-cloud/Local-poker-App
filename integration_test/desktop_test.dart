@@ -26,8 +26,11 @@ void main() {
   testWidgets('réglages enregistrés sur le PC', (tester) async {
     final store = await PrefsStore.open();
     await store.write('essai_ordinateur', 'oui');
-    expect(store.read('essai_ordinateur'), 'oui');
-    await store.remove('essai_ordinateur');
+    try {
+      expect(store.read('essai_ordinateur'), 'oui');
+    } finally {
+      await store.remove('essai_ordinateur');
+    }
   });
 
   testWidgets('table du PC rejointe par le réseau local', (tester) async {

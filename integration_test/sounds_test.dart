@@ -22,10 +22,13 @@ void main() {
       expect(sounds, contains('assets/${Sfx.assetOf('chip_place_1')}'));
       for (final asset in sounds) {
         final player = AudioPlayer();
-        await player
-            .setSource(AssetSource(asset.substring('assets/'.length)))
-            .timeout(patience);
-        await player.dispose();
+        try {
+          await player
+              .setSource(AssetSource(asset.substring('assets/'.length)))
+              .timeout(patience);
+        } finally {
+          await player.dispose();
+        }
       }
     });
   });
@@ -34,9 +37,14 @@ void main() {
     await tester.runAsync(() async {
       final player = AudioPlayer();
       final done = player.onPlayerComplete.first;
-      await player.play(AssetSource(Sfx.assetOf('pot_win'))).timeout(patience);
-      await done.timeout(patience);
-      await player.dispose();
+      try {
+        await player
+            .play(AssetSource(Sfx.assetOf('pot_win')))
+            .timeout(patience);
+        await done.timeout(patience);
+      } finally {
+        await player.dispose();
+      }
     });
   });
 }
