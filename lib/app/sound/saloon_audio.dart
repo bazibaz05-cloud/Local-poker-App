@@ -42,7 +42,9 @@ final class SaloonAudio implements RoomAudio {
   }
 
   AudioPlayer _player() {
-    final player = AudioPlayer();
+    // Sans suivi de la position : il interrogerait le lecteur à chaque image,
+    // pour rien, tant que la musique joue.
+    final player = AudioPlayer()..positionUpdater = null;
     unawaited(
       _safely(() => player.setAudioContext(PoolSoundPlayer.audioContext)),
     );
@@ -94,14 +96,20 @@ final class SaloonAudio implements RoomAudio {
         _playing = level == null ? null : music;
         await player.stop();
         if (music == null || level == null) return;
-        await player.setReleaseMode(
-          music.loop ? ReleaseMode.loop : ReleaseMode.stop,
-        );
-        await player.play(
-          AssetSource('sounds/${music.file}'),
-          volume: level * _musicLevel,
-        );
-        if (speed != 1) await player.setPlaybackRate(speed);
+        try {
+          await player.setReleaseMode(
+            music.loop ? ReleaseMode.loop : ReleaseMode.stop,
+          );
+          await player.play(
+            AssetSource('sounds/${music.file}'),
+            volume: level * _musicLevel,
+          );
+          if (speed != 1) await player.setPlaybackRate(speed);
+        } on Object {
+          // Le prochain appel doit relancer le morceau.
+          _playing = null;
+          rethrow;
+        }
       }),
     );
   }

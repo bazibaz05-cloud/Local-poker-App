@@ -117,6 +117,10 @@ class _RealisticDesignState extends State<RealisticDesign>
   /// Horloge de la scène, en secondes.
   double _now = 0;
   double _drawn = -1;
+
+  /// Durée du dernier dessin, en secondes.
+  double _cost = 0;
+  final _watch = Stopwatch();
   bool _decoding = false;
   double _playedFor = 0;
   double _scale = 1;
@@ -219,8 +223,13 @@ class _RealisticDesignState extends State<RealisticDesign>
 
   void _tick(Duration elapsed) {
     final now = elapsed.inMicroseconds / 1e6;
-    final step = _calm ? _calmFrameTime : _frameTime;
-    if (_drawn >= 0 && now - _now < step - 0.004) return;
+    // Sur un téléphone lent, le dessin prend au plus 40 % du temps : sinon les
+    // sons et les touchers attendraient leur tour.
+    final step = max(
+      (_calm ? _calmFrameTime : _frameTime) - 0.004,
+      min(_cost * 2.5, 0.5),
+    );
+    if (_drawn >= 0 && now - _now < step) return;
     final dt = min(0.1, now - _now);
     _now = now;
     if (!_model.ended && _model.me != null && !_model.table.paused) {
@@ -238,7 +247,12 @@ class _RealisticDesignState extends State<RealisticDesign>
     if (scene == null || _decoding) return;
     _drawn = _now;
     final s = _director.state;
+    _watch
+      ..reset()
+      ..start();
     scene.compose(s, _acts, _now, clock: DateTime.now());
+    _watch.stop();
+    _cost = _watch.elapsedMicroseconds / 1e6;
     final frame = scene.frame;
     final spin = _calm ? 0.0 : _acts.strength(Buzz.spin, _now);
     final e = _now - _acts.buzzAt;
