@@ -85,7 +85,7 @@ rejoindre un Wi-Fi automatiquement » et propose « J'ai rejoint le Wi-Fi ».
 
 | # | Action | Résultat attendu |
 |---|---|---|
-| 6.1 | Android en mode silencieux ou vibreur. | Aucun son ; vibrations conservées si activées. |
+| 6.1 | Android en mode silencieux ou vibreur. | Les sons s'entendent (volume « média »). Avec « Suivre le mode silencieux » : aucun son, vibrations conservées si activées. |
 | 6.2 | iPhone avec le bouton silencieux. | Aucun son (catégorie « ambient »). |
 | 6.3 | Musique en cours sur le téléphone. | Les sons de la table se mélangent à la musique sans la couper. |
 | 6.4 | Table de 4 téléphones, réglages par défaut. | Les sons de distribution sortent seulement chez l'hôte ; ceux d'une mise seulement chez le joueur qui mise. |

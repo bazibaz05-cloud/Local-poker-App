@@ -260,8 +260,14 @@ void drawPerson(Raster g, RoomPlan plan, SceneState s, int i, PeopleMood mood) {
   }
 }
 
-/// Bras et mains du joueur [i], posés sur la table.
-void drawArms(Raster g, RoomPlan plan, SceneState s, int i) {
+/// Bras et mains du joueur [i], posés sur la table, sauf les mains [busy].
+void drawArms(
+  Raster g,
+  RoomPlan plan,
+  SceneState s,
+  int i, {
+  Set<int> busy = const {},
+}) {
   final pose = s.poses[i];
   if (pose.peek > 0.3) return;
   final chair = plan.chairs[i];
@@ -270,6 +276,7 @@ void drawArms(Raster g, RoomPlan plan, SceneState s, int i) {
   final target = pose.fold > 0 && pose.fold < 1 ? chair.cards : chair.bet;
   final knock = pose.tap > 0 ? -sin(pose.tap * pi * 2).abs() * 5 : 0.0;
   for (final e in const [-1, 1]) {
+    if (busy.contains(e)) continue;
     var hx = chair.x + e * 20 * k;
     var hy = chair.y + 9.0;
     final used = e == chair.side;
@@ -329,46 +336,18 @@ void drawPeekingHands(Raster g, RoomPlan plan, SceneState s, int i) {
   }
 }
 
-/// Réponse de la main d'un adversaire, [t] secondes après le geste.
-void drawReply(
-  Raster g,
-  RoomPlan plan,
-  SceneState s,
-  int i,
-  PeopleMood m, {
-  required double t,
-}) {
-  final pose = s.poses[i];
-  if (t < 0 || t > 1.8 || pose.gone || pose.peek > 0.01 || pose.arm > 0.01) {
-    return;
-  }
-  final chair = plan.chairs[i];
-  final who = _people[pose.look % _people.length];
-  final q = easeOut(clip(min(t / 0.3, (1.8 - t) / 0.3)));
-  final e = -chair.side;
-  final k = chair.scale;
-  final x = chair.x + e * 21 * k;
-  final y = chair.y - q * 20;
-  final shade = blend(who.skin, 0x7A2F45, 0.38);
-  final hx = x + e * 3 + (m.calm ? 0 : sin(m.now * 11) * 3);
-  final sx = chair.x + e * 19 * k;
-  g
-    ..limb(sx, chair.y + 2, x + e * 3, y + 5, 5, 4, darker(who.top))
-    ..limb(sx, chair.y + 1, x + e * 3, y + 4, 4, 3, who.top)
-    ..oval(hx, y, 4.4, 4.2, shade)
-    ..oval(hx - 0.5, y - 0.5, 3.8, 3.6, who.skin);
-  for (var n = 0; n < 4; n++) {
-    g.limb(
-      hx - 4 + n * 2.7,
-      y - 1,
-      hx - 6 + n * 4,
-      y - 8 + (n - 1.5).abs(),
-      1.3,
-      1.2,
-      n.isOdd ? who.skin : shade,
-    );
-  }
-  g.limb(hx - e * 3, y + 1, hx - e * 8, y - 3, 1.4, 1.2, who.skin);
+/// Couleurs du bras et de la main d'un joueur.
+typedef ArmColors = ({int skin, int shade, int sleeve, int sleeveShade});
+
+/// Couleurs du bras du joueur dans la pose [pose].
+ArmColors armColors(Pose pose) {
+  final c = _Palette(_people[pose.look % _people.length], pose.fold);
+  return (
+    skin: c.skin,
+    shade: c.skinShade,
+    sleeve: c.top,
+    sleeveShade: c.topShade,
+  );
 }
 
 /// Éclair en zigzag, pour les fissures.

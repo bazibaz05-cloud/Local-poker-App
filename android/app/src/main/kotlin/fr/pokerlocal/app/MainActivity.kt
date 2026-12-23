@@ -1,5 +1,7 @@
 package fr.pokerlocal.app
 
+import android.media.AudioManager
+import android.os.Bundle
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 
@@ -13,6 +15,13 @@ class MainActivity : FlutterActivity() {
     private var wifi: WifiHandler? = null
     private var device: DeviceHandler? = null
     private val permissions = PermissionRequests(this)
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        // Les boutons du téléphone règlent le volume du jeu, même quand aucun
+        // son n'est en train de sortir.
+        volumeControlStream = AudioManager.STREAM_MUSIC
+    }
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)

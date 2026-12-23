@@ -102,6 +102,39 @@ void main() {
       expect(s.clamp(5000), 1997);
     });
 
+    test(
+      'curseur logarithmique : même course pour doubler, chiffres ronds',
+      () {
+        final s = BetSizing(options(maxRaiseTo: 10240));
+        expect(s.amountAt(0), 40);
+        expect(s.amountAt(1), 10240);
+        // 8 doublements entre 40 et 10 240 : à mi-course, 40 × 2⁴.
+        expect(s.amountAt(0.5), closeTo(640, 10));
+        expect(s.amountAt(0.25), 160);
+        var last = 0;
+        for (var i = 0; i <= 200; i++) {
+          final t = i / 200;
+          final amount = s.amountAt(t);
+          expect(amount, greaterThanOrEqualTo(last));
+          expect(amount % 5, 0);
+          // Arrondi d'au plus 1/40 : le curseur reste sous le doigt.
+          expect(s.positionOf(amount), closeTo(t, 0.012));
+          last = amount;
+        }
+      },
+    );
+
+    test('curseur : tapis impair, plage vide ou très courte', () {
+      final odd = BetSizing(options(maxRaiseTo: 1997));
+      expect(odd.amountAt(1), 1997);
+      expect(odd.positionOf(1997), 1);
+      final none = BetSizing(options(minRaiseTo: 300, maxRaiseTo: 300));
+      expect(none.amountAt(0.5), 300);
+      expect(none.positionOf(300), 0);
+      final short = BetSizing(options(minRaiseTo: 40, maxRaiseTo: 45));
+      expect(short.amountAt(0.5), inInclusiveRange(40, 45));
+    });
+
     test('raccourcis : B + f·(P + B − c)', () {
       // Préflop 10/20, je suis au bouton : B = 20, P = 30, c = 0.
       final s = BetSizing(options());

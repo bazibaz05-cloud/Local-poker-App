@@ -1,3 +1,5 @@
+import '../../../../network/network.dart' show TableGesture;
+
 /// Gestes de mes mains.
 enum Gesture {
   /// Pouce levé.
@@ -88,8 +90,8 @@ enum RoomObject {
   final String label;
 }
 
-/// Mes jeux avec le décor : ils restent sur mon téléphone. Les instants sont
-/// en secondes sur l'horloge de la scène.
+/// Mes jeux avec le décor, qui restent sur mon téléphone, et les gestes des
+/// autres. Les instants sont en secondes sur l'horloge de la scène.
 final class RoomActs {
   static const _never = -99.0;
 
@@ -150,8 +152,8 @@ final class RoomActs {
   /// Bouteilles tombées : numéro → instant.
   final Map<int, double> broken = {};
 
-  /// Réponse d'un adversaire : place et instant.
-  ({int seat, double at})? reply;
+  /// Dernier geste vu chez chaque adversaire : place → geste et instant.
+  final Map<int, ({TableGesture gesture, double at})> seen = {};
 
   /// Objets déjà essayés : ils ne brillent plus.
   final Set<RoomObject> tried = {};

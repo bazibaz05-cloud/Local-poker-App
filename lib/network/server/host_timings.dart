@@ -17,6 +17,7 @@ final class HostTimings {
     this.betweenHands = const Duration(seconds: 4),
     this.perSidePot = const Duration(seconds: 1),
     this.showChoice = const Duration(seconds: 2),
+    this.gestureGap = const Duration(milliseconds: 1200),
     this.elimination = const Duration(seconds: 2),
     this.absentActionDelay = const Duration(seconds: 1),
   });
@@ -43,6 +44,7 @@ final class HostTimings {
       betweenHands: s(base.betweenHands),
       perSidePot: s(base.perSidePot),
       showChoice: s(base.showChoice),
+      gestureGap: s(base.gestureGap),
       elimination: s(base.elimination),
       absentActionDelay: s(base.absentActionDelay),
     );
@@ -80,6 +82,9 @@ final class HostTimings {
 
   /// Pause supplémentaire quand un joueur peut choisir de montrer ses cartes.
   final Duration showChoice;
+
+  /// Temps minimal entre deux gestes d'un même joueur.
+  final Duration gestureGap;
 
   /// Pause supplémentaire quand un joueur est éliminé.
   final Duration elimination;

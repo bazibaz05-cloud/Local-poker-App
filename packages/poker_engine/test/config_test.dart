@@ -146,6 +146,15 @@ void main() {
       );
     });
 
+    test('designs débutant : autorisés par défaut, réglage transmis', () {
+      final old = TableConfig().toJson()..remove('beginnerDesigns');
+      expect(TableConfig.fromJson(old).beginnerDesigns, isTrue);
+      final forbidden = TableConfig(beginnerDesigns: false);
+      expect(TableConfig.fromJson(forbidden.toJson()), forbidden);
+      expect(forbidden, isNot(TableConfig()));
+      expect(forbidden.copyWith(maxPlayers: 4).beginnerDesigns, isFalse);
+    });
+
     test('JSON incomplet ou mal typé : FormatException', () {
       final json = TableConfig().toJson()..['startingStack'] = 'beaucoup';
       expect(() => TableConfig.fromJson(json), throwsFormatException);

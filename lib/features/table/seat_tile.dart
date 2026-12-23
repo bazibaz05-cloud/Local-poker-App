@@ -8,6 +8,7 @@ import '../../app/textes.dart';
 import '../../app/theme.dart';
 import '../../network/network.dart';
 import 'cards/playing_card.dart';
+import 'gesture_watch.dart';
 import 'timer_ring.dart';
 
 /// Taille d'un siège sur la table.
@@ -80,6 +81,7 @@ class SeatTile extends StatelessWidget {
     this.allIn = false,
     this.reducedMotion = false,
     this.looking = false,
+    this.gesture,
     super.key,
   });
 
@@ -97,6 +99,9 @@ class SeatTile extends StatelessWidget {
 
   /// Regarde ses cartes en ce moment.
   final bool looking;
+
+  /// Geste en cours, écrit à la place de la dernière action.
+  final TableGesture? gesture;
 
   /// Badges de position.
   final List<SeatBadge> badges;
@@ -121,7 +126,10 @@ class SeatTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final status = seatStatusText(seat, shown: shown, won: won);
+    final status = switch (gesture) {
+      final g? when seat.connected => gestureLabel(g),
+      _ => seatStatusText(seat, shown: shown, won: won),
+    };
     final theme = Theme.of(context);
     final avatar = CircleAvatar(
       radius: 22,

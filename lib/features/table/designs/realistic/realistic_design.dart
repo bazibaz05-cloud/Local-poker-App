@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart' hide Card;
 
 import '../../../../app/settings/table_design.dart';
 import '../../../../app/textes.dart';
+import '../../../../network/network.dart' show TableGesture;
 import '../design_model.dart';
 import '../design_widgets.dart';
 import 'director.dart';
@@ -108,11 +109,18 @@ class _RealisticDesignState extends State<RealisticDesign>
   final _screen = _Screen();
   final _timers = <Timer>{};
   RoomScene? _scene;
+
+  /// Numéro du dernier geste vu, par siège.
+  final _seenGestures = <int, int>{};
   Object? _sceneKey;
 
   /// Horloge de la scène, en secondes.
   double _now = 0;
   double _drawn = -1;
+
+  /// Durée du dernier dessin, en secondes.
+  double _cost = 0;
+  final _watch = Stopwatch();
   bool _decoding = false;
   double _playedFor = 0;
   double _scale = 1;
@@ -127,6 +135,10 @@ class _RealisticDesignState extends State<RealisticDesign>
     WidgetsBinding.instance.addObserver(this);
     _stats = SaloonStats(widget.services.loadStats?.call());
     _direct();
+    // Les gestes d'avant mon arrivée ne sont pas rejoués.
+    for (final MapEntry(:key, :value) in _model.ui.gestures.entries) {
+      _seenGestures[key] = value.serial;
+    }
     _ticker = createTicker(_tick);
     unawaited(_ticker.start());
   }
@@ -155,10 +167,12 @@ class _RealisticDesignState extends State<RealisticDesign>
     final seats = SceneDirector.seatOrder(_model);
     if (seats.join(',') != _director.order.join(',')) {
       _direct();
+      _acts.seen.clear();
     } else {
       _director.update(_model, _now);
       _director.state.history = _stats.current.history;
     }
+    _watchGestures();
     if (_model.table.handNumber != before.table.handNumber) {
       _acts.broken.clear();
     }
@@ -209,8 +223,13 @@ class _RealisticDesignState extends State<RealisticDesign>
 
   void _tick(Duration elapsed) {
     final now = elapsed.inMicroseconds / 1e6;
-    final step = _calm ? _calmFrameTime : _frameTime;
-    if (_drawn >= 0 && now - _now < step - 0.004) return;
+    // Sur un téléphone lent, le dessin prend au plus 40 % du temps : sinon les
+    // sons et les touchers attendraient leur tour.
+    final step = max(
+      (_calm ? _calmFrameTime : _frameTime) - 0.004,
+      min(_cost * 2.5, 0.5),
+    );
+    if (_drawn >= 0 && now - _now < step) return;
     final dt = min(0.1, now - _now);
     _now = now;
     if (!_model.ended && _model.me != null && !_model.table.paused) {
@@ -228,7 +247,12 @@ class _RealisticDesignState extends State<RealisticDesign>
     if (scene == null || _decoding) return;
     _drawn = _now;
     final s = _director.state;
+    _watch
+      ..reset()
+      ..start();
     scene.compose(s, _acts, _now, clock: DateTime.now());
+    _watch.stop();
+    _cost = _watch.elapsedMicroseconds / 1e6;
     final frame = scene.frame;
     final spin = _calm ? 0.0 : _acts.strength(Buzz.spin, _now);
     final e = _now - _acts.buzzAt;
@@ -426,6 +450,7 @@ class _RealisticDesignState extends State<RealisticDesign>
     a
       ..gesture = null
       ..sip = _now;
+    _model.commands.gesture(TableGesture.drink);
     _later(0.45, () => _sound(RoomSound.gulp));
     _later(RoomActs.sipLength, () {
       a.glasses++;
@@ -439,14 +464,7 @@ class _RealisticDesignState extends State<RealisticDesign>
       });
       if (kind == Buzz.burp) {
         a.swing = _now;
-        const words = ['Beurk !', 'Santé !', 'Charmant...', 'Pardon ?!'];
-        for (final (n, i) in _audience.indexed) {
-          _later(0.9 + n * 0.17, () {
-            if (!_director.abducting) {
-              _director.chat(i, words[i % words.length]);
-            }
-          });
-        }
+        _model.commands.gesture(TableGesture.burp);
       }
       // « Oui » est le premier choix de l'option.
       if (_choice(DesignOption.whisky) != 0) return;
@@ -467,6 +485,7 @@ class _RealisticDesignState extends State<RealisticDesign>
     a
       ..gesture = null
       ..puff = _now;
+    _model.commands.gesture(TableGesture.smoke);
     _sound(RoomSound.lighter);
     _later(RoomActs.puffLength, () {
       a.cigar--;
@@ -475,15 +494,6 @@ class _RealisticDesignState extends State<RealisticDesign>
       _sound(RoomSound.exhale);
     });
   }
-
-  static const _answers = {
-    Gesture.thumb: ['Merci !', 'Cool !'],
-    Gesture.wave: ['Salut !', 'Coucou !'],
-    Gesture.drum: ['Alors ?', 'On se calme'],
-    Gesture.chip: ['La classe !', 'Oh !'],
-    Gesture.clap: ['Merci, merci', 'Ha ha !'],
-    Gesture.fist: ['Hé !', 'Du calme !'],
-  };
 
   void _gesture(Gesture k) {
     final a = _acts;
@@ -498,44 +508,82 @@ class _RealisticDesignState extends State<RealisticDesign>
     a
       ..gesture = k
       ..gestureAt = at;
-    void then(double seconds, VoidCallback action) => _later(seconds, () {
-      if (a.gesture == k && a.gestureAt == at) action();
+    _model.commands.gesture(TableGesture.values.byName(k.name));
+    _gestureSounds(k, (seconds, action) {
+      _later(seconds, () {
+        if (a.gesture == k && a.gestureAt == at) action();
+      });
     });
+  }
+
+  /// Bruits du geste [k], au bon moment.
+  void _gestureSounds(
+    Gesture k,
+    void Function(double seconds, VoidCallback action) then, {
+    double volume = 1,
+  }) {
+    void at(double seconds, RoomSound sound) =>
+        then(seconds, () => _sound(sound, volume: volume));
     switch (k) {
       case Gesture.drum:
         for (var n = 0; n < 16; n++) {
-          then(
-            0.4 + (n ~/ 4) * 0.5 + (n % 4) * 0.085,
-            () => _sound(RoomSound.tap),
-          );
+          at(0.4 + (n ~/ 4) * 0.5 + (n % 4) * 0.085, RoomSound.tap);
         }
       case Gesture.clap:
         for (var n = 0; n < 6; n++) {
-          then(0.42 + n * 0.27, () => _sound(RoomSound.clap));
+          at(0.42 + n * 0.27, RoomSound.clap);
         }
       case Gesture.chip:
         for (var n = 0; n < 7; n++) {
-          then(0.6 + n * 0.38, () => _sound(RoomSound.chip));
+          at(0.6 + n * 0.38, RoomSound.chip);
         }
       case Gesture.fist:
-        then(0.62, () {
-          a.thump = _now;
-          _sound(RoomSound.thump);
-        });
+        then(0.62, () => _acts.thump = _now);
+        at(0.62, RoomSound.thump);
       case Gesture.thumb || Gesture.wave:
     }
-    final words = _answers[k]!;
-    final many = k == Gesture.wave || k == Gesture.fist ? 2 : 1;
-    for (final (n, i) in _audience.take(many).indexed) {
-      _later(0.9 + n * 0.35, () {
-        if (_director.abducting || _director.state.poses[i].gone) return;
-        if (!_director.state.bubbles.any((b) => b.seat == i)) {
-          _director.chat(i, words[n % 2]);
-        }
-        if (k == Gesture.wave || k == Gesture.thumb || k == Gesture.clap) {
-          a.reply = (seat: i, at: _now);
-        }
-      });
+  }
+
+  // Gestes des autres --------------------------------------------------------
+
+  /// Volume des bruits faits par les autres.
+  static const _theirVolume = 0.6;
+
+  /// Montre les gestes arrivés depuis la dernière mise à jour.
+  void _watchGestures() {
+    final gestures = _model.ui.gestures;
+    for (final MapEntry(key: seat, value: g) in gestures.entries) {
+      if (_seenGestures[seat] == g.serial) continue;
+      _seenGestures[seat] = g.serial;
+      final place = _director.order.indexOf(seat);
+      if (place > 0) _seeGesture(place, g.gesture);
+    }
+  }
+
+  void _seeGesture(int place, TableGesture gesture) {
+    if (_director.state.poses[place].gone) return;
+    final at = _now;
+    _acts.seen[place] = (gesture: gesture, at: at);
+    void then(double seconds, VoidCallback action) => _later(seconds, () {
+      if (_acts.seen[place]?.at == at) action();
+    });
+    void sound(double seconds, RoomSound sound) =>
+        then(seconds, () => _sound(sound, volume: _theirVolume));
+    switch (gesture) {
+      case TableGesture.smoke:
+        sound(0, RoomSound.lighter);
+        sound(RoomActs.puffLength, RoomSound.exhale);
+      case TableGesture.drink:
+        sound(0.45, RoomSound.gulp);
+      case TableGesture.burp:
+        sound(0, RoomSound.burp);
+        if (!_director.abducting) _director.chat(place, 'Burp !');
+      case _:
+        _gestureSounds(
+          Gesture.values.byName(gesture.name),
+          then,
+          volume: _theirVolume,
+        );
     }
   }
 

@@ -169,6 +169,15 @@ final hostViewProvider = NotifierProvider<HostViewController, HostView?>(
   HostViewController.new,
 );
 
+/// L'hôte autorise les designs débutant (vrai hors d'une table).
+final beginnerDesignsProvider = Provider<bool>((ref) {
+  final session = ref.watch(sessionProvider);
+  ref.watch(clientViewProvider.select((v) => (v?.playerId, v?.game)));
+  final config =
+      session.client?.model.joinAck?.config ?? session.host?.host.config;
+  return config?.beginnerDesigns ?? true;
+});
+
 /// Session enregistrée pouvant être reprise (« Reprendre la partie »).
 final savedSessionProvider = Provider<SavedSession?>((ref) {
   ref.watch(sessionProvider);
@@ -403,6 +412,7 @@ final class SessionController extends Notifier<SessionState> {
           timings: const ClientTimings(),
           actionTimeout: host.host.config.actionTimeout,
           thinkTime: const Duration(milliseconds: 2500),
+          friend: pseudo,
         ),
     ];
     state = SessionState(
@@ -462,6 +472,9 @@ final class SessionController extends Notifier<SessionState> {
 
   /// Je regarde mes cartes, ou j'arrête : les autres voient un œil.
   void look({required bool looking}) => state.client?.look(looking: looking);
+
+  /// Montre un geste à toute la table.
+  bool gesture(TableGesture gesture) => state.client?.gesture(gesture) ?? false;
 
   /// Montre mes cartes de la main [handNumber], entre deux mains.
   bool showHand(int handNumber) => state.client?.showHand(handNumber) ?? false;
@@ -588,6 +601,7 @@ final class HostView {
     required this.gameOver,
     required this.paused,
     this.looking = const {},
+    this.gestures = const {},
   });
 
   /// Numéro de la photographie.
@@ -610,6 +624,9 @@ final class HostView {
 
   /// Sièges des joueurs qui regardent leurs cartes.
   final Set<int> looking;
+
+  /// Dernier geste de chaque siège.
+  final Map<int, SeatGesture> gestures;
 
   /// Phase de la table.
   TablePhase get phase => lobby.phase;
@@ -638,5 +655,6 @@ final class HostViewController extends Notifier<HostView?> {
     gameOver: session.host.lastGameOver,
     paused: session.host.isPaused,
     looking: session.host.lookingSeats,
+    gestures: session.host.gestures,
   );
 }

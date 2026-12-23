@@ -381,6 +381,14 @@ final class PokerClient {
       signals &&
       _sendMessage(MessageType.look, LookPayload(looking: looking).toJson());
 
+  /// Montre un geste à toute la table (hôte à jour seulement).
+  bool gesture(TableGesture gesture) =>
+      (model.joinAck?.gestures ?? false) &&
+      _sendMessage(
+        MessageType.gesture,
+        GesturePayload(gesture: gesture).toJson(),
+      );
+
   /// Montre mes cartes après la main [handNumber].
   bool showHand(int handNumber) =>
       signals &&

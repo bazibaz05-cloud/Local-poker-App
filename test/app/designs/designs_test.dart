@@ -1,8 +1,13 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart' hide Card;
 import 'package:poker_engine/poker_engine.dart';
+import 'package:poker_local/app/session/session_controller.dart';
+import 'package:poker_local/app/settings/local_store.dart';
+import 'package:poker_local/app/settings/settings_controller.dart';
 import 'package:poker_local/app/settings/table_design.dart';
 import 'package:poker_local/app/textes.dart';
+import 'package:poker_local/features/design/design_screen.dart';
 import 'package:poker_local/features/table/designs/beginner_design.dart';
 import 'package:poker_local/features/table/designs/design_host.dart';
 import 'package:poker_local/features/table/designs/design_model.dart';
@@ -70,6 +75,60 @@ void main() {
     expect(find.text('Vous êtes couché'), findsOneWidget);
     expect(find.textContaining('%'), findsNothing);
     await _close(tester);
+  });
+
+  testWidgets('les gestes des autres se voient dans chaque design', (
+    tester,
+  ) async {
+    for (final design in TableDesign.values) {
+      final h = playingTable(3);
+      await _show(tester, design, uiOf(h, 'Alice'));
+      expect(find.text('Fume'), findsNothing);
+      h.send(
+        'Bob',
+        MessageType.gesture,
+        const GesturePayload(gesture: TableGesture.smoke).toJson(),
+      );
+      await _show(tester, design, uiOf(h, 'Alice'));
+      expect(tester.takeException(), isNull, reason: design.label);
+      // Le réaliste dessine le geste au lieu de l'écrire.
+      expect(
+        find.text('Fume'),
+        design == TableDesign.realiste ? findsNothing : findsOneWidget,
+        reason: design.label,
+      );
+      await tester.pump(const Duration(seconds: 3));
+      expect(find.text('Fume'), findsNothing, reason: design.label);
+      await _close(tester);
+    }
+  });
+
+  testWidgets('choix du design : les designs interdits ne se choisissent pas', (
+    tester,
+  ) async {
+    usePhoneSize(tester);
+    final store = MemoryStore();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          localStoreProvider.overrideWithValue(store),
+          beginnerDesignsProvider.overrideWithValue(false),
+        ],
+        child: const TestShell(child: DesignScreen()),
+      ),
+    );
+    await tester.scrollUntilVisible(
+      find.text(TableDesign.debutantLight.label),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining(Textes.designBlocked), findsWidgets);
+    await tester.tap(
+      find.text(TableDesign.debutantLight.label),
+      warnIfMissed: false,
+    );
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(store.read(SettingsController.storageKey), isNull);
   });
 
   for (final design in _designs) {

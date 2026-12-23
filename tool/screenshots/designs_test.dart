@@ -256,9 +256,21 @@ void main() {
         final acts = RoomActs()
           ..gesture = k
           ..gestureAt = 20
-          ..reply = (seat: 2, at: 20.4);
+          ..seen[1] = (gesture: TableGesture.values.byName(k.name), at: 20)
+          ..seen[3] = (gesture: TableGesture.values.byName(k.name), at: 20.1);
         scene.compose(state(5), acts, 20.9, clock: clock);
         await save(scene, 'scene_${side}_geste_${k.name}');
+      }
+      for (final (n, k) in [TableGesture.smoke, TableGesture.drink].indexed) {
+        for (final t in [1.0, 3.2]) {
+          final acts = RoomActs()
+            ..seen[1] = (gesture: k, at: 20)
+            ..seen[2] = (gesture: k, at: 20)
+            ..seen[3] = (gesture: k, at: 20)
+            ..seen[4] = (gesture: k, at: 20);
+          scene.compose(state(5), acts, 20 + t, clock: clock);
+          await save(scene, 'scene_${side}_vu_${n}_${(t * 10).round()}');
+        }
       }
       final busy = RoomActs()..sip = 20;
       scene.compose(state(5), busy, 21, clock: clock);

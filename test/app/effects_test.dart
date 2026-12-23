@@ -340,14 +340,20 @@ void main() {
       expect(volume(mine, mySeat: 3, s: all), 0.8);
       expect(volume(table, s: all), 0.8);
       expect(volume(mine, mySeat: 5, demo: true), 0.8);
-      // Son coupé, volume nul, mode silencieux ou vibreur.
+      // Son coupé ou volume nul.
       expect(
         volume(mine, mySeat: 2, s: const AppSettings(soundOn: false)),
         isNull,
       );
       expect(volume(mine, mySeat: 2, s: const AppSettings(volume: 0)), isNull);
-      expect(volume(mine, mySeat: 2, ringer: RingerMode.silent), isNull);
-      expect(volume(mine, mySeat: 2, ringer: RingerMode.vibrate), isNull);
+      // En silencieux ou en vibreur, le jeu s'entend, sauf si le joueur a
+      // demandé le contraire.
+      const quiet = AppSettings(muteWithRinger: true);
+      for (final ringer in const [RingerMode.silent, RingerMode.vibrate]) {
+        expect(volume(mine, mySeat: 2, ringer: ringer), 0.8);
+        expect(volume(mine, mySeat: 2, ringer: ringer, s: quiet), isNull);
+      }
+      expect(volume(mine, mySeat: 2, s: quiet), 0.8);
     });
 
     test('variantes de jetons et variation de volume', () {

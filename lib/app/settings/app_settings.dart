@@ -11,6 +11,7 @@ final class AppSettings {
     this.vibrationsOn = true,
     this.reducedMotion = false,
     this.allSoundsHere = false,
+    this.muteWithRinger = false,
     this.lastPseudo = '',
     this.lastSsid = '',
     this.lastPassword = '',
@@ -34,6 +35,7 @@ final class AppSettings {
       vibrationsOn: read('vibrationsOn', d.vibrationsOn),
       reducedMotion: read('reducedMotion', d.reducedMotion),
       allSoundsHere: read('allSoundsHere', d.allSoundsHere),
+      muteWithRinger: read('muteWithRinger', d.muteWithRinger),
       lastPseudo: read('lastPseudo', d.lastPseudo),
       lastSsid: read('lastSsid', d.lastSsid),
       lastPassword: read('lastPassword', d.lastPassword),
@@ -60,6 +62,9 @@ final class AppSettings {
   /// Tous les sons sur ce téléphone (sinon : sons répartis, décision D8).
   final bool allSoundsHere;
 
+  /// Se taire quand le téléphone est en silencieux ou en vibreur (Android).
+  final bool muteWithRinger;
+
   /// Dernier pseudo utilisé.
   final String lastPseudo;
 
@@ -82,6 +87,7 @@ final class AppSettings {
     bool? vibrationsOn,
     bool? reducedMotion,
     bool? allSoundsHere,
+    bool? muteWithRinger,
     String? lastPseudo,
     String? lastSsid,
     String? lastPassword,
@@ -93,6 +99,7 @@ final class AppSettings {
     vibrationsOn: vibrationsOn ?? this.vibrationsOn,
     reducedMotion: reducedMotion ?? this.reducedMotion,
     allSoundsHere: allSoundsHere ?? this.allSoundsHere,
+    muteWithRinger: muteWithRinger ?? this.muteWithRinger,
     lastPseudo: lastPseudo ?? this.lastPseudo,
     lastSsid: lastSsid ?? this.lastSsid,
     lastPassword: lastPassword ?? this.lastPassword,
@@ -107,6 +114,7 @@ final class AppSettings {
     'vibrationsOn': vibrationsOn,
     'reducedMotion': reducedMotion,
     'allSoundsHere': allSoundsHere,
+    'muteWithRinger': muteWithRinger,
     'lastPseudo': lastPseudo,
     'lastSsid': lastSsid,
     'lastPassword': lastPassword,
@@ -122,6 +130,7 @@ final class AppSettings {
       other.vibrationsOn == vibrationsOn &&
       other.reducedMotion == reducedMotion &&
       other.allSoundsHere == allSoundsHere &&
+      other.muteWithRinger == muteWithRinger &&
       other.lastPseudo == lastPseudo &&
       other.lastSsid == lastSsid &&
       other.lastPassword == lastPassword &&
@@ -135,6 +144,7 @@ final class AppSettings {
     vibrationsOn,
     reducedMotion,
     allSoundsHere,
+    muteWithRinger,
     lastPseudo,
     lastSsid,
     lastPassword,

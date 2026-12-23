@@ -206,9 +206,9 @@ refusé.
 | Type | Sens | Contenu (`payload`) |
 |---|---|---|
 | `HELLO` | H → C, clair | `minV`, `maxV`, `tableId`, `hostPubKey` |
-| `JOIN` | C → H | `pseudo` (1 à 12 caractères), `appVersion`, `signals` |
-| `RECONNECT` | C → H | `playerToken`, `lastStateVersion`, `signals` |
-| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals` |
+| `JOIN` | C → H | `pseudo` (1 à 12 caractères), `appVersion`, `signals`, `gestures` |
+| `RECONNECT` | C → H | `playerToken`, `lastStateVersion`, `signals`, `gestures` |
+| `JOIN_ACK` | H → C | `playerId`, `playerToken`, `reconnected`, `config`, `hostTime`, `signals`, `gestures` |
 | `LOBBY_STATE` | H → tous | `phase`, `players[]`, `maxPlayers`, `config`, `canStart`, `hostPlays` |
 | `START_GAME` | H → tous | `gameNumber`, `config`, `seats[]` |
 | `DEAL_PRIVATE` | H → 1 joueur | `handNumber`, `cards` (2 cartes) |
@@ -222,6 +222,8 @@ refusé.
 | `LOOK` **(ajout)** | C → H | `looking` : je lève ou je repose mes cartes (§5.11) |
 | `LOOKING` **(ajout)** | H → tous | `handNumber`, `seats[]` : joueurs qui regardent leurs cartes (§5.11) |
 | `SHOW_HAND` **(ajout)** | C → H | `handNumber` : je montre mes cartes après la main (§5.11) |
+| `GESTURE` **(ajout)** | C → H | `gesture` : je fais un geste (§5.12) |
+| `GESTURED` **(ajout)** | H → tous | `seat`, `gesture` : geste d'un joueur (§5.12) |
 | `LEAVE` | C → H | vide : départ volontaire |
 | `PING` | C → H | `t0` (heure locale du client) |
 | `PONG` | H → C | `t0`, `hostTime` |
@@ -247,7 +249,7 @@ refusé.
 
 ```json
 { "playerId":"p1", "playerToken":"<base64url, 16 octets>", "reconnected":false,
-  "config":{ … }, "hostTime":123456, "signals":true }
+  "config":{ … }, "hostTime":123456, "signals":true, "gestures":true }
 ```
 
 - `playerId` : `p1`, `p2`, … dans l'ordre d'arrivée, jamais réutilisé dans une table.
@@ -256,10 +258,12 @@ refusé.
 - `signals` : cet hôte comprend `LOOK` et `SHOW_HAND`. Dans `JOIN` et `RECONNECT`, le même champ
   dit que le client comprend `LOOKING`. Il vaut faux s'il est absent (versions 1.0 et 1.1) : ces
   messages ne sont alors pas envoyés, et les deux versions jouent ensemble.
-- `config` : configuration de la table :
+- `gestures` : même principe, pour `GESTURE` et `GESTURED`.
+- `config` : configuration de la table. `beginnerDesigns` (vrai s'il est absent) dit si les designs
+  Débutant et Débutant light sont permis ; chaque appli applique ce choix à son écran :
 
 ```json
-{ "startingStack":2000, "maxPlayers":8,
+{ "startingStack":2000, "maxPlayers":8, "beginnerDesigns":true,
   "blinds":{ "levels":[ {"sb":10,"bb":20}, {"sb":15,"bb":30}, … ] },
   "levelDurationMs":900000, "actionTimeoutMs":30000, "timeBankMs":60000,
   "chips":{ "denominations":[ {"value":1,"color":4294309365,"name":"blanc"}, … ] } }
@@ -371,6 +375,16 @@ Ils servent aux designs de la table, et ne changent rien au jeu.
   renvoie `SHOWDOWN` complété, puis un `TABLE_STATE` avec l'événement `SHOW`. Une demande
   arrivée trop tard, ou sans objet, est ignorée sans erreur. L'écran du joueur laisse 5 secondes
   pour choisir.
+
+### 5.12 `GESTURE` et `GESTURED` **(ajout)**
+
+Gestes du design réaliste, sans effet sur le jeu : `thumb`, `wave`, `drum`, `chip`, `clap`,
+`fist`, `smoke`, `drink`, `burp`.
+
+- `GESTURE { "gesture":"smoke" }` : l'hôte l'accepte d'un joueur assis et non éliminé, pendant la
+  partie, au plus un toutes les 1,2 s. Un geste inconnu ou trop rapproché est ignoré sans erreur.
+- `GESTURED { "seat":2, "gesture":"smoke" }` : envoyé à tous, auteur compris. Rien n'est renvoyé à
+  une reconnexion : un geste manqué est perdu.
 
 ## 6. Instantané `TABLE_STATE` et événements
 
@@ -653,6 +667,7 @@ extrémités, sans caractère de contrôle ; l'unicité ignore la casse (`Alice`
 | Tapis avant la rivière | non précisé | cartes rendues publiques (`REVEAL`, `seat.cards`) avant `SHOWDOWN` (§7.3) |
 | Abattage | toutes les mains en lice (D5) | seulement les gagnantes ; les autres au choix du joueur (`SHOW_HAND`, §5.11) |
 | Regards | non prévu | `LOOK` et `LOOKING`, seulement entre versions qui les comprennent (`signals`) |
+| Gestes | non prévu | `GESTURE` et `GESTURED`, seulement entre versions qui les comprennent (`gestures`) |
 | Fin de partie | `GAME_OVER` | `HAND_RESULT` → `TABLE_STATE` → `GAME_OVER` → `LOBBY_STATE (over)` ; une nouvelle partie peut être lancée |
 | Action tardive | `TEMPS_ECOULE` | aussi pour une action qui vise la dernière demande expirée du joueur (au lieu de `ACTION_PERIMEE`) |
 | Banque de temps | automatique | pas pour un joueur déconnecté ou absent |

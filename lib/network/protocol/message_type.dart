@@ -63,6 +63,12 @@ enum MessageType {
   /// Sièges des joueurs en train de regarder leurs cartes.
   looking('LOOKING', MessageDirection.toClient),
 
+  /// Le joueur fait un geste (pouce levé, cigare…).
+  gesture('GESTURE', MessageDirection.toHost),
+
+  /// Geste d'un joueur, pour toute la table.
+  gestured('GESTURED', MessageDirection.toClient),
+
   /// Battement de cœur du client.
   ping('PING', MessageDirection.toHost),
 

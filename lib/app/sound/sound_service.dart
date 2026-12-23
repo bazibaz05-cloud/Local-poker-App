@@ -129,11 +129,11 @@ final class SilentSoundPlayer implements SoundPlayer {
 }
 
 /// Volume effectif d'un son, ou `null` s'il ne doit pas sortir sur ce
-/// téléphone (fonction pure, testée) : réglages, mode silencieux ou vibreur
-/// d'Android.
+/// téléphone (fonction pure, testée). Comme dans un jeu, le mode silencieux
+/// ou vibreur ne coupe rien, sauf si le joueur l'a demandé dans les réglages.
 double? effectiveVolume(AppSettings settings, RingerMode ringer) {
   if (!settings.soundOn || settings.volume <= 0) return null;
-  if (ringer != RingerMode.normal) return null;
+  if (settings.muteWithRinger && ringer != RingerMode.normal) return null;
   return settings.volume.clamp(0.0, 1.0);
 }
 

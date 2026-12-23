@@ -37,6 +37,7 @@ class TableConfigSummary extends StatelessWidget {
             ? Textes.timeBankOff
             : formatDuration(config.timeBank),
       ),
+      if (!config.beginnerDesigns) (Textes.beginnerDesignsShort, 'Non'),
     ];
     final style = Theme.of(context).textTheme.bodyMedium;
     return Column(

@@ -174,6 +174,11 @@ final class TableHost {
       if (m.looking) ?m.seat,
   };
 
+  /// Dernier geste de chaque siège.
+  Map<int, SeatGesture> get gestures => _gestures;
+  Map<int, SeatGesture> _gestures = const {};
+  int _gestureCount = 0;
+
   /// Sièges dont les cartes sont publiques pour la main en cours.
   Set<int> get publicSeats => {
     ...?_game?.hand?.revealedSeats.where((s) => !_mucked.contains(s)),
@@ -296,6 +301,7 @@ final class TableHost {
         ..looking = false;
     }
     _forgetShownHands();
+    _gestures = const {};
     _phase = TablePhase.playing;
     _paused = false;
     _request = null;
@@ -440,6 +446,8 @@ final class TableHost {
         _setLooking(member, looking: LookPayload.fromJson(payload).looking);
       case MessageType.showHand:
         _onShowHand(member, ShowHandPayload.fromJson(payload));
+      case MessageType.gesture:
+        _onGesture(member, GesturePayload.fromJson(payload).gesture);
       case MessageType.leave:
         _log('Départ : ${member.pseudo}.');
         _closeSession(session, CloseCodes.normal, 'Au revoir');
@@ -473,12 +481,15 @@ final class TableHost {
       _refuse(session, ErrorCode.tablePleine);
       return;
     }
-    final member = _Member(
-      id: 'p${_nextPlayerNumber++}',
-      pseudo: pseudo,
-      // Le jeton est un secret : toujours tiré d'une source sûre.
-      token: generatePlayerToken(),
-    )..signals = join.signals;
+    final member =
+        _Member(
+            id: 'p${_nextPlayerNumber++}',
+            pseudo: pseudo,
+            // Le jeton est un secret : toujours tiré d'une source sûre.
+            token: generatePlayerToken(),
+          )
+          ..signals = join.signals
+          ..gestures = join.gestures;
     _members.add(member);
     member.session = session;
     session.member = member;
@@ -505,7 +516,8 @@ final class TableHost {
     }
     member
       ..session = session
-      ..signals = reconnect.signals;
+      ..signals = reconnect.signals
+      ..gestures = reconnect.gestures;
     session.member = member;
     _log('Retour : ${member.pseudo} (version ${reconnect.lastStateVersion}).');
     _sendJoinAck(member, reconnected: true);
@@ -564,6 +576,30 @@ final class TableHost {
     onBroadcast?.call(MessageType.looking, json);
     for (final m in _members) {
       if (m.signals) _sendEncoded(m, MessageType.looking, json);
+    }
+    _notify();
+  }
+
+  /// Un joueur encore en jeu fait un geste : toute la table le voit. Un geste
+  /// inconnu ou trop rapproché du précédent est ignoré sans erreur.
+  void _onGesture(_Member member, TableGesture? gesture) {
+    final seat = member.seat;
+    if (gesture == null || seat == null || _phase != TablePhase.playing) return;
+    if (_game?.players[seat].isEliminated ?? true) return;
+    final now = _clock.nowMs();
+    final last = member.gestureAt;
+    if (last != null && now - last < timings.gestureGap.inMilliseconds) return;
+    member.gestureAt = now;
+    _gestures = {
+      ..._gestures,
+      seat: (gesture: gesture, serial: ++_gestureCount),
+    };
+    final json = jsonEncode(
+      GesturedPayload(seat: seat, gesture: gesture).toJson(),
+    );
+    onBroadcast?.call(MessageType.gestured, json);
+    for (final m in _members) {
+      if (m.gestures) _sendEncoded(m, MessageType.gestured, json);
     }
     _notify();
   }
@@ -1302,6 +1338,12 @@ final class _Member {
 
   /// Il regarde ses cartes en ce moment.
   bool looking = false;
+
+  /// Son appli comprend `GESTURED`.
+  bool gestures = false;
+
+  /// Heure de son dernier geste.
+  int? gestureAt;
 
   bool get connected => session != null;
 }

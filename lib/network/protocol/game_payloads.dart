@@ -1069,6 +1069,80 @@ final class LookingPayload {
   };
 }
 
+/// Geste d'un joueur, vu par toute la table. Sans effet sur le jeu.
+enum TableGesture {
+  /// Pouce levé.
+  thumb,
+
+  /// Saluer.
+  wave,
+
+  /// Tambouriner.
+  drum,
+
+  /// Rouler un jeton entre ses doigts.
+  chip,
+
+  /// Applaudir.
+  clap,
+
+  /// Taper du poing sur la table.
+  fist,
+
+  /// Fumer le cigare.
+  smoke,
+
+  /// Boire une gorgée.
+  drink,
+
+  /// Roter.
+  burp;
+
+  /// Lit un geste ; `null` s'il vient d'une version plus récente.
+  static TableGesture? fromWire(String wire) => values.asNameMap()[wire];
+}
+
+/// `GESTURE` (client → hôte) : je fais un geste.
+final class GesturePayload {
+  /// Crée le contenu.
+  const GesturePayload({required this.gesture});
+
+  /// Lit le contenu.
+  factory GesturePayload.fromJson(JsonMap json) => GesturePayload(
+    gesture: TableGesture.fromWire(json.reqString('gesture', maxLength: 16)),
+  );
+
+  /// Geste, ou `null` s'il est inconnu de cette version.
+  final TableGesture? gesture;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'gesture': gesture?.name ?? ''};
+}
+
+/// `GESTURED` (hôte → tous) : le joueur du siège [seat] fait un geste.
+final class GesturedPayload {
+  /// Crée le contenu.
+  const GesturedPayload({required this.seat, required this.gesture});
+
+  /// Lit le contenu.
+  factory GesturedPayload.fromJson(JsonMap json) => GesturedPayload(
+    seat: json.reqInt('seat', min: 0, max: 7),
+    gesture: TableGesture.fromWire(json.reqString('gesture', maxLength: 16)),
+  );
+
+  /// Siège du joueur.
+  final int seat;
+
+  /// Geste, ou `null` s'il est inconnu de cette version.
+  final TableGesture? gesture;
+
+  /// Représentation JSON.
+  JsonMap toJson() => {'seat': seat, 'gesture': gesture?.name ?? ''};
+}
+
+/// Dernier geste d'un siège. Le numéro distingue deux gestes identiques.
+typedef SeatGesture = ({TableGesture gesture, int serial});
+
 /// `SHOW_HAND` (client → hôte) : le joueur montre ses cartes après la main.
 final class ShowHandPayload {
   /// Crée le contenu.

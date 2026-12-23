@@ -58,6 +58,10 @@ final class ClientTableModel {
   /// Derniers regards signalés par l'hôte.
   LookingPayload? lookingState;
 
+  /// Dernier geste de chaque siège.
+  Map<int, SeatGesture> gestures = const {};
+  int _gestureCount = 0;
+
   /// Dernière erreur reçue.
   ErrorPayload? lastError;
 
@@ -119,6 +123,7 @@ final class ClientTableModel {
           handResult = null;
           gameOver = null;
           lookingState = null;
+          gestures = const {};
         }
         game = start;
         return ModelChange(message.type, start);
@@ -156,6 +161,15 @@ final class ClientTableModel {
         final l = LookingPayload.fromJson(json);
         lookingState = l;
         return ModelChange(message.type, l);
+      case MessageType.gestured:
+        final g = GesturedPayload.fromJson(json);
+        final gesture = g.gesture;
+        if (gesture == null) return null;
+        gestures = {
+          ...gestures,
+          g.seat: (gesture: gesture, serial: ++_gestureCount),
+        };
+        return ModelChange(message.type, g);
       case MessageType.gameOver:
         final over = GameOverPayload.fromJson(json);
         gameOver = over;
@@ -174,6 +188,7 @@ final class ClientTableModel {
           MessageType.sitBack ||
           MessageType.look ||
           MessageType.showHand ||
+          MessageType.gesture ||
           MessageType.ping:
         return null;
     }
@@ -196,6 +211,7 @@ final class ClientTableModel {
     handResult = null;
     gameOver = null;
     lookingState = null;
+    gestures = const {};
     lastError = null;
     snaps = 0;
   }
